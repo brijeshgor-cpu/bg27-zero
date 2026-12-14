@@ -39,5 +39,9 @@ No build step and no libraries. See README.md for the rules, the architecture an
    +2 / Shift +4, turn skipped, or caught without Last card!) and can't be overwritten by the Your turn banner; cards
    that land in your hand fly from the deck and carry an amber ring and a New tag until your next move; feed lines
    that hit you are red; the status reminds you to tap Last card! when you're on two cards.
+   v5 (owner: smoother cards): the hand is keyed by card id (`HAND`, `drawHand()`): cards are moved with
+   `translate3d(var(--x), var(--y))` and slide, never rebuilt (rebuilding made them jump and lost the lift). Flights use
+   the Web Animations API with an arc (`fly()`): plays land on the hidden pile card, draws fly face down to their own
+   slot in your hand (`INCOMING`), and each round deals your seven cards from the deck.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), daily seeded challenge, card-flight
    animations, achievements.

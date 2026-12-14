@@ -245,3 +245,16 @@ small{font-size:12px;color:var(--mute);font-weight:500}
 .hand .card .nw{position:absolute;top:-9px;left:2px;background:var(--warn);color:#1a1206;font:800 10px/16px Inter,sans-serif;padding:0 6px;border-radius:8px;letter-spacing:.02em}
 .hand .card.sel .nw,.hand .card.sel2 .nw{display:none}
 .feed li.hit,.feed li.hit:first-child{color:var(--bad)}
+
+/* v5 (owner): smoother cards. Hand cards are positioned with transforms and slide; flights use the Web Animations API */
+.hand .card{left:0;transform:translate3d(var(--x,0px),var(--y,0px),0);will-change:transform;
+  transition:transform .32s cubic-bezier(.22,.8,.3,1),filter .2s,box-shadow .2s,opacity .18s}
+.hand .card.sel,.hand .card.sel2{transform:translate3d(var(--x,0px),var(--y,0px),0)}
+.hand .card.new{animation:deal2 .32s cubic-bezier(.22,.8,.3,1)}
+.hand .card.incoming{opacity:0;transition:none}
+@keyframes deal2{0%{transform:translate3d(var(--x,0px),-50px,0) scale(.85);opacity:0}100%{transform:translate3d(var(--x,0px),var(--y,0px),0);opacity:1}}
+.fly{position:fixed;z-index:40;pointer-events:none;margin:0;will-change:transform,opacity;transition:none}
+.card.back-face{background:var(--wild);border:1px solid #3A4156;box-shadow:0 8px 18px rgba(0,0,0,.35)}
+.card.back-face .bigs{width:46%}
+.discard .card.land{animation:land2 .26s cubic-bezier(.22,.8,.3,1)}
+@keyframes land2{0%{transform:rotate(var(--rot,0deg)) scale(1.12);opacity:.5}100%{transform:rotate(var(--rot,0deg)) scale(1);opacity:1}}
