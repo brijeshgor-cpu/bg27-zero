@@ -56,7 +56,7 @@ The engine never touches the DOM; the UI never decides a rule.
 | `src/ui/main.js` | Screens, taps, rendering, pacing of bot moves, saving and resuming a match |
 | `src/ui/store.js` | Settings, stats and the match in progress in localStorage |
 | `src/ui/audio.js` | Synthesised sounds and vibration |
-| `sw.js`, `manifest.webmanifest`, `version.json` | Install and offline (network first). Bump `VERSION` in `sw.js` and `version.json` with each release |
+| `sw.js`, `manifest.webmanifest`, `version.json` | Install and offline: everything, the font included, is saved on the first visit (network first with a 3 s limit, then the saved copy). Add new files to `CORE`. Bump `VERSION` in `sw.js` and `version.json` with each release |
 
 **Shuffling and resume:** each match gets a 128-bit random seed from the browser's cryptographic source, and each deal is a Fisher–Yates shuffle driven by a 128-bit generator (sfc32). `node tests/sim.mjs` checks the shuffle is fair. Each match has a seed, and each round's deal comes from (seed, round). The game saves
 the seed, the scores at the start of the round and the list of actions. Resume replays them to rebuild the round

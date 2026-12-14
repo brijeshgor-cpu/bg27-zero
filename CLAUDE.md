@@ -83,4 +83,8 @@ No build step and no libraries. See README.md for the rules, the architecture an
    table, play, draw cue, Echo, colour picker, Last card!, Catch!. Regenerate them with `node tools/howshots.cjs` while
    the repo is served on 8123: it stages each hand through the `?debug` hooks (`ZERO.render`, `ZERO.clearTimers`).
    Re-run it whenever the table or hand looks different.
+   v15 (owner: play offline): `sw.js` precaches everything the game uses (code, icons, How to play images) and the
+   Inter font (stylesheet and files, cache first). Same-origin requests are network first with a 3-second limit, then the
+   cache (navigations fall back to index.html). Add any new file the game loads to `CORE`. Tested offline: menu, font,
+   How to play images and a full round.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.
