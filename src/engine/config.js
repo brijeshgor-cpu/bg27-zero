@@ -1,0 +1,40 @@
+// Every tunable number of BG27 Zero lives here.
+
+export const SUITS = ['coral', 'saffron', 'teal', 'indigo'];
+export const SUIT_INFO = {
+  coral: { name: 'Coral', shape: 'circle' },
+  saffron: { name: 'Saffron', shape: 'triangle' },
+  teal: { name: 'Teal', shape: 'square' },
+  indigo: { name: 'Indigo', shape: 'diamond' },
+};
+
+// 112 cards: per suit 0-9 twice (80), Block, Flip and +2 twice (24); 4 Shift and 4 Shift +4 wilds.
+export const DECK = {
+  numbers: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+  numberCopies: 2,
+  actions: ['block', 'flip', 'plus2'],
+  actionCopies: 2,
+  wilds: { shift: 4, plus4: 4 },
+};
+export const DECK_SIZE = 112;
+
+export const CARD_NAME = { block: 'Block', flip: 'Flip', plus2: '+2', shift: 'Shift', plus4: 'Shift +4' };
+
+export const HAND_SIZE = 7;
+export const CATCH_PENALTY = 2;          // cards drawn when caught not calling "Last card!"
+export const POINTS = { action: 20, wild: 50 }; // number cards score their face value
+export const TARGETS = [200, 500];
+export const DEFAULT_RULES = { echo: true, stack: false, target: 500 };
+
+// Bots. callRate: chance they remember to call "Last card!". catchRate: chance they catch an opponent who forgot.
+// catchDelay: ms range before they try (the forgetful player can still call in that window).
+export const BOT_LEVELS = {
+  easy: { callRate: 0.75, catchRate: 0.3, catchDelay: [2200, 3600], smart: false, track: false },
+  normal: { callRate: 0.9, catchRate: 0.6, catchDelay: [1600, 2800], smart: true, track: false },
+  hard: { callRate: 0.97, catchRate: 0.9, catchDelay: [1100, 2000], smart: true, track: true },
+};
+
+export const BOT_NAMES = ['Maya', 'Theo', 'Ravi', 'Ines', 'Kofi', 'Lena'];
+
+// UI pacing (ms) for bot moves at each speed setting.
+export const PACE = { relaxed: 1100, normal: 750, fast: 420 };

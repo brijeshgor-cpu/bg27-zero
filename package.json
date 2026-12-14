@@ -1,0 +1,1 @@
+{ "name": "bg27-zero", "private": true, "type": "module", "scripts": { "test": "node tests/sim.mjs" } }

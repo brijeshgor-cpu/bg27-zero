@@ -1,0 +1,34 @@
+# BG27 Zero: working notes for Claude
+
+A colour-and-shape matching card game (you vs 1–3 bots) in plain HTML, CSS and ES modules, served as static files.
+No build step and no libraries. See README.md for the rules, the architecture and the current numbers.
+
+## Rules for working here
+- The engine (`src/engine/`) never touches the DOM. The UI (`src/ui/`) never decides a rule: every move goes through
+  `apply(match, action)`.
+- Every tunable number lives in `src/engine/config.js`.
+- All randomness goes through the seeded `rng.js`. Each deal comes from (seed, round), and bots draw from
+  (seed, round, turn, player), so a saved action list replays exactly (that's how Resume works). Never use
+  `Math.random` in the engine.
+- After any engine change, run `node tests/sim.mjs` and keep every check passing. Update the numbers table in
+  README.md when they move. Don't loosen a check to make it pass: fix the engine or explain why the check was wrong.
+- After any UI change, run `node tests/ui-smoke.cjs` (server on port 8123) and look at the screens on an iPhone-sized
+  and a desktop viewport, in Dark and Light.
+- Bump `VERSION` in `sw.js` and `version.json` with each release.
+- This is an original game: its own name, card names (Block, Flip, +2, Shift, Shift +4), colours, shapes and look.
+  Don't borrow names, art or trade dress from existing commercial card games.
+
+## Look (BG27 house style, shared with Sixes, The Edge and Club XI)
+- Inter, headings 800 with tight letter-spacing. Wordmark "BG27 <b>Zero</b>" with the name in the accent.
+- Neutral greys (The Edge tokens). One accent per game: Zero is orchid (#EE7BC0 dark, #B83A82 light).
+- The four suit colours (coral #F0624D, saffron #F2B233, teal #1FA88E, indigo #6B7CF0) belong to the cards only, and
+  each suit has its own shape so colour is never the only cue.
+- Pill buttons and pill segmented controls; thin borders on panels; no emoji. Dark by default; Settings →
+  Appearance offers Light and Auto.
+- With Reduce Motion on, animations run once and stop (an infinite pulse at 0.01 s flickered).
+
+## Phases
+1. Done: rules engine, Echo, stacking option, three bot levels, Last card!/Catch, scoring to 200/500, phone UI,
+   resume, settings, records, PWA, simulation and browser tests.
+2. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), daily seeded challenge, card-flight
+   animations, achievements.
