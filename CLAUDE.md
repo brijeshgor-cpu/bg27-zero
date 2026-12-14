@@ -78,4 +78,9 @@ No build step and no libraries. See README.md for the rules, the architecture an
    v13 (owner: point at the pile when you must draw): when it's your turn and nothing fits (`mustDraw` in `render()`),
    `#drawSpot.cue` shows a bobbing "↑ Draw" pill under the pile (in place of the deck count), the pile glows and pulses,
    and the Draw button is outlined in the accent. Banners in the arena use `width:max-content` so they don't wrap.
+   v14 (owner): How to play, Records and Settings are round icon buttons in the menu header (`.mtools`; the footer is
+   gone; the tagline hides under 520 px). How to play has 7 real screenshots (`img/how/*.jpg`, figures with captions):
+   table, play, draw cue, Echo, colour picker, Last card!, Catch!. Regenerate them with `node tools/howshots.cjs` while
+   the repo is served on 8123: it stages each hand through the `?debug` hooks (`ZERO.render`, `ZERO.clearTimers`).
+   Re-run it whenever the table or hand looks different.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.

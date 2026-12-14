@@ -930,4 +930,4 @@ async function shareDaily() {
 
 applySettings();
 drawMenu();
-if (new URLSearchParams(location.search).has('debug')) window.ZERO = { get M() { return M; }, act, legalPlays };
+if (new URLSearchParams(location.search).has('debug')) window.ZERO = { get M() { return M; }, act, legalPlays, render, clearTimers };

@@ -24,6 +24,11 @@
     <header class="mtop">
       <div class="mark sm" aria-hidden="true"><i class="sh circle"></i><i class="sh triangle"></i><i class="sh square"></i><i class="sh diamond"></i></div>
       <div class="mname"><h1>BG27 <span>Zero</span></h1><p class="tag">Match · Echo · Empty your hand</p></div>
+      <nav class="mtools" aria-label="More">
+        <button id="mHow" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg></button>
+        <button id="mRecords" aria-label="Records" title="Records"><svg viewBox="0 0 24 24"><path d="M6 20V10M12 20V4M18 20v-7"/></svg></button>
+        <button id="mSettings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+      </nav>
     </header>
     <div class="mscroll">
       <p class="pb-line" id="menuLine"></p>
@@ -32,11 +37,6 @@
       <h2 class="msec">Game modes</h2>
       <div class="mgrid" id="modeGrid"></div>
     </div>
-    <nav class="mfoot" aria-label="More">
-      <button id="mHow"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg><span>How to play</span></button>
-      <button id="mRecords"><svg viewBox="0 0 24 24"><path d="M6 20V10M12 20V4M18 20v-7"/></svg><span>Records</span></button>
-      <button id="mSettings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Settings</span></button>
-    </nav>
   </section>
 
   <section id="game" class="screen" aria-label="Game">
@@ -83,13 +83,18 @@
     <div class="scroll">
       <h2>Goal</h2>
       <p>Be the first to play every card in your hand. Win the round and you score the cards left in everyone else’s hands. First to the target (500 by default) wins the match.</p>
+      <h2>The table</h2>
+      <figure class="shot tall"><img src="img/how/table.jpg" alt="The game table: three opponents around the piles, your hand at the bottom" loading="lazy" decoding="async"><figcaption>You sit at the bottom, opponents sit left, top and right. Play goes round the table in the direction shown; the ringed seat is playing and <b>Next</b> marks who goes after.</figcaption></figure>
       <h2>Your turn</h2>
       <p>Play one card that matches the pile’s <b>colour</b> (each colour has its own <b>shape</b>) or its <b>number or symbol</b>. Tap a card to pick it, then Play, or tap it again.</p>
+      <figure class="shot"><img src="img/how/play.jpg" alt="A coral 4 lifted from the hand with a Play 4 button" loading="lazy" decoding="async"><figcaption>The pile shows coral 3, so a coral card or any 3 fits. Tapping the coral 4 lifts it and the button says <b>Play 4</b>.</figcaption></figure>
       <p>Can’t or don’t want to play? <b>Draw</b> one card. If it fits, you can play it straight away or keep it.</p>
-      <div class="howcards" id="howCards"></div>
+      <figure class="shot"><img src="img/how/draw.jpg" alt="The draw pile glowing with a Draw arrow under it" loading="lazy" decoding="async"><figcaption>When nothing in your hand fits, the pile glows and a <b>Draw</b> arrow points at it.</figcaption></figure>
       <h2>Echo</h2>
       <p>Hold two number cards with the same number (any colours, even the same one)? Play both in one turn: tap the first (it must match the pile), then the second. The second card sets the colour.</p>
+      <figure class="shot"><img src="img/how/echo.jpg" alt="Coral 7 and saffron 7 both selected with a Play Echo button" loading="lazy" decoding="async"><figcaption>Coral 7 matches the pile; tap it, then the saffron 7, and press <b>Play Echo</b>. The colour becomes saffron.</figcaption></figure>
       <h2>Action cards</h2>
+      <div class="howcards" id="howCards"></div>
       <ul>
         <li><b>Block</b>: the next player misses their turn.</li>
         <li><b>Flip</b>: play changes direction (with two players it works like Block).</li>
@@ -97,8 +102,12 @@
         <li><b>Shift</b>: play it on anything and choose the colour.</li>
         <li><b>Shift +4</b>: choose the colour; the next player draws four and misses their turn.</li>
       </ul>
+      <figure class="shot"><img src="img/how/colour.jpg" alt="The colour picker with coral, saffron, teal and indigo" loading="lazy" decoding="async"><figcaption>After a Shift, pick the new colour. Each button shows how many of that colour you hold.</figcaption></figure>
       <h2>Last card!</h2>
-      <p>When you play down to one card, tap <b>Last card!</b> first (or straight after). If an opponent catches you before you do, you draw two. Catch the bots too: a <b>Catch</b> button appears on their seat when they forget.</p>
+      <p>When you play down to one card, tap <b>Last card!</b> first (or straight after). If an opponent catches you before you do, you draw two.</p>
+      <figure class="shot"><img src="img/how/last.jpg" alt="Two cards in hand with the Last card button lit amber" loading="lazy" decoding="async"><figcaption>On two cards the <b>Last card!</b> button lights up: tap it, then play.</figcaption></figure>
+      <p>Catch the bots too: when one forgets, their seat turns into a <b>Catch!</b> button. Tap it and they draw two.</p>
+      <figure class="shot"><img src="img/how/catch.jpg" alt="The top opponent’s seat replaced by a red Catch button" loading="lazy" decoding="async"><figcaption>The top player went down to one card without calling. Tap <b>Catch!</b> before they do.</figcaption></figure>
       <h2>Scoring</h2>
       <p>Number cards score their number, Block, Flip and +2 score 20, Shift and Shift +4 score 50.</p>
       <h2>Game modes</h2>
