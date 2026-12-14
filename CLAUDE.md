@@ -55,4 +55,8 @@ No build step and no libraries. See README.md for the rules, the architecture an
    record; Classic shows your opponents, difficulty and target), and How to play / Records / Settings in a footer.
    One tap starts a mode (`startMode()`); if a match is saved it asks first (Start X / Continue Y). The separate modes
    screen is gone.
+   v8 (owner: more colourful tiles): each mode has its own colour (`MODE_HUE`, spread around the wheel; set as `--h`):
+   filled icon chip, a tinted gradient and glow, a coloured border and base strip, and the record in that colour. The
+   Continue card takes its mode's colour; Daily is orchid to violet. This deliberately goes beyond "one accent per game"
+   on the menu only; the table and cards keep the house style.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.

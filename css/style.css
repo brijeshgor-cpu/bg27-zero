@@ -307,3 +307,21 @@ small{font-size:12px;color:var(--mute);font-weight:500}
 #menu .mfoot svg{width:22px;height:22px}
 @media (min-width:700px){.mtop{padding-top:28px}.mname h1{font-size:32px}}
 .pnote{margin:0 0 6px;color:var(--mute);text-align:center}
+/* v8: colourful mode tiles (owner). Each tile carries its own --h; text stays ink for contrast. */
+.mtile{position:relative;overflow:hidden;--hm:var(--h);
+  background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--h) 34%,transparent) 0%,transparent 60%),
+    linear-gradient(160deg,color-mix(in srgb,var(--h) 16%,var(--panel)) 0%,var(--panel) 80%);
+  border-color:color-mix(in srgb,var(--h) 40%,var(--line))}
+#menu .mtile .ic,#menu .mtile.lead .ic,#menu .mscroll .resume .ic{background:var(--h);color:#12141C;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--h) 70%,transparent)}
+.mtile .mf em{color:var(--hm)}
+.mtile b{color:var(--ink)}
+.mtile::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--h);opacity:.85}
+@media (hover:hover){.mtile:hover{border-color:var(--h)}}
+.resume{--h:var(--accent);border-color:var(--h);background:linear-gradient(160deg,color-mix(in srgb,var(--h) 14%,var(--panel)),var(--panel) 80%)}
+.resume .go{color:var(--h)}
+.dailyhero{background:radial-gradient(110% 120% at 100% 0%,color-mix(in srgb,#9B7BF5 38%,transparent) 0%,transparent 60%),
+  linear-gradient(140deg,color-mix(in srgb,var(--accent) 30%,var(--panel)) 0%,var(--panel) 78%)}
+:root[data-theme=light] .mtile{--hm:color-mix(in srgb,var(--h) 62%,#000);
+  background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--h) 26%,transparent) 0%,transparent 60%),
+    linear-gradient(160deg,color-mix(in srgb,var(--h) 10%,var(--panel)) 0%,var(--panel) 80%)}
+#menu .mscroll .dailyhero .ic{background:linear-gradient(135deg,var(--accent),#9B7BF5);color:#12141C;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--accent) 70%,transparent)}

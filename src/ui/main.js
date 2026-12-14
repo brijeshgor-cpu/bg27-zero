@@ -758,6 +758,9 @@ const MODE_ICON = {
   daily: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   tactical: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
 };
+// Each mode has its own colour on the menu (owner: more colourful tiles), spread around the colour wheel.
+const MODE_HUE = { survival: '#F0624D', elimination: '#FF8F3F', tournament: '#F2B233', quick: '#8FD14F', tactical: '#1FB8A0',
+  duel: '#3BA7E0', chaos: '#9B7BF5', classic: '#EE7BC0', daily: '#EE7BC0' };
 const LEVEL_NAME = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 const icon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true">${MODE_ICON[id]}</svg>`;
 function modeNote(id) {
@@ -784,6 +787,7 @@ function drawMenu() {
   res.hidden = !sv;
   if (sv) {
     const md = MODES[sv.meta?.mode] || MODES.classic;
+    res.style.setProperty('--h', MODE_HUE[sv.meta?.mode] || MODE_HUE.classic);
     res.innerHTML = `<span class="ic">${icon(sv.meta?.mode || 'classic')}</span><span class="rt"><b>Continue</b><small>${md.name} · round ${sv.roundNo}</small></span><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></span>`;
   }
   const d = ST.daily[dayKey()];
@@ -802,6 +806,7 @@ function drawMenu() {
     const b = document.createElement('button');
     b.className = 'mtile' + (id === 'classic' ? ' lead' : '');
     b.dataset.mode = id;
+    b.style.setProperty('--h', MODE_HUE[id]);
     b.setAttribute('aria-label', `${md.name}: ${md.desc}`);
     b.innerHTML = `<span class="ic">${icon(id)}</span><b>${md.name}</b><span class="ms">${sub}</span><span class="mf"><span>${md.mins.replace(' a round', '')}</span>${note ? `<em>${note}</em>` : ''}</span>`;
     b.addEventListener('click', () => startMode(id));
