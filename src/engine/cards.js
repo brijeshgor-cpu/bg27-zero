@@ -1,15 +1,15 @@
 // Cards: building the deck, what matches, and what a card is worth at the end of a round.
-import { SUITS, SUIT_INFO, DECK, POINTS, CARD_NAME } from './config.js';
+import { SUITS, SUIT_INFO, DECK, POINTS, CARD_NAME, STANDARD_DECK } from './config.js';
 
 // A card is { id, s, v }: s is a suit or 'wild'; v is '0'-'9', 'block', 'flip', 'plus2', 'shift' or 'plus4'.
-export function buildDeck() {
+export function buildDeck(spec = STANDARD_DECK) {
   const cards = [];
   let id = 0;
   for (const s of SUITS) {
-    for (const v of DECK.numbers) for (let k = 0; k < DECK.numberCopies; k++) cards.push({ id: id++, s, v });
-    for (const v of DECK.actions) for (let k = 0; k < DECK.actionCopies; k++) cards.push({ id: id++, s, v });
+    for (const v of DECK.numbers) for (let k = 0; k < spec.numberCopies; k++) cards.push({ id: id++, s, v });
+    for (const v of DECK.actions) for (let k = 0; k < spec.actionCopies; k++) cards.push({ id: id++, s, v });
   }
-  for (const [v, n] of Object.entries(DECK.wilds)) for (let k = 0; k < n; k++) cards.push({ id: id++, s: 'wild', v });
+  for (const [v, n] of Object.entries(spec.wilds)) for (let k = 0; k < n; k++) cards.push({ id: id++, s: 'wild', v });
   return cards;
 }
 

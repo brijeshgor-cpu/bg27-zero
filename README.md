@@ -27,6 +27,21 @@ and JavaScript (ES modules): no build step, no libraries and no server. Installa
   and +2 count 20, and wilds count 50. The first to 200 or 500 wins the match.
 - **Stacking (house rule, off by default):** answer +2 with +2, or any draw card with Shift +4, to pass the total on.
 
+## Game modes
+| Mode | How it plays |
+| --- | --- |
+| Classic | Your chosen opponents, difficulty and target (200 or 500) |
+| Duel | You against one bot; first to win 2 rounds |
+| Quick Play | 4 cards each, one round, 3 bots |
+| Tournament | Three stages: 1 Easy bot, 2 Normal, 3 Hard; win 2 rounds to clear each |
+| Chaos | Twice the action cards and wilds (152 cards); every 8 turns a random event: hands pass on, the colour changes, the player with fewest cards draws 2, or the direction flips. To 200 |
+| Elimination | Every 5 laps the player holding most cards is knocked out; last player standing wins |
+| Survival | 3 lives; lose a round and you lose a life. Your best run of rounds survived is recorded |
+| Daily Challenge | Same deal and bots for everyone each day; one result a day, with a shareable summary |
+| Tactical | Half the action cards, no Shift +4 (96 cards), and the next card on the deck is shown. To 200 |
+
+Settings' opponents and target apply to Classic only. Difficulty applies to every mode except Tournament and Daily.
+
 ## Architecture
 The engine never touches the DOM; the UI never decides a rule.
 
@@ -37,6 +52,7 @@ The engine never touches the DOM; the UI never decides a rule.
 | `src/engine/cards.js` | Building the deck, matching, card points and names |
 | `src/engine/game.js` | The rules as a state machine: `createMatch`, `startRound`, `apply(match, action)`, legal plays |
 | `src/engine/bot.js` | Computer players: move choice, colour choice, calling and catching |
+| `src/engine/modes.js` | Game modes: bots and rules per mode, the daily seed |
 | `src/ui/main.js` | Screens, taps, rendering, pacing of bot moves, saving and resuming a match |
 | `src/ui/store.js` | Settings, stats and the match in progress in localStorage |
 | `src/ui/audio.js` | Synthesised sounds and vibration |
@@ -59,8 +75,11 @@ human-like pause during which you can still call.
 ## Current numbers (`node tests/sim.mjs 300`)
 | Check | Value |
 | --- | --- |
-| Turns per round (4 normal bots) | 40.7 |
+| Turns per round (4 normal bots) | 40.4 |
 | Rounds per match to 500 | 10.7 |
 | Round wins by seat | 24–26% each |
 | Echoes per round | 4.7 |
 | Hard (or Normal) bot vs three Easy, matches won | 66% |
+| Duel / Quick / Chaos / Tactical turns a round | 33.4 / 23.6 / 61.1 / 33.6 |
+| Chaos events a round | 7.0 |
+| Elimination: players knocked out a round | 1.63 |

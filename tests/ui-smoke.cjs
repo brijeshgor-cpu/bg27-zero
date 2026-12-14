@@ -17,14 +17,21 @@ const out = process.argv[3] || '.';
     await p.reload();
     if (label === 'iphone') await p.screenshot({ path: `${out}/menu.png` });
     await p.click('#mPlay');
+    if (label === 'iphone') await p.screenshot({ path: `${out}/modes.png` });
+    const modes = label === 'iphone' ? ['classic'] : label === 'se' ? ['quick'] : ['duel', 'tournament', 'chaos', 'elimination', 'survival', 'daily', 'tactical'];
+    for (const mode of modes) {
+    if (mode !== modes[0]) { await p.evaluate(() => { document.getElementById('panel').hidden = true; }); await p.click('#gMenu'); await p.click('#panelBtns >> text=Quit to menu'); await p.click('#mPlay'); }
+    await p.click(`#modeList .modecard >> nth=${['classic', 'duel', 'quick', 'tournament', 'chaos', 'elimination', 'survival', 'daily', 'tactical'].indexOf(mode)}`);
     await p.waitForTimeout(300);
+    if (label === 'desktop') await p.screenshot({ path: `${out}/mode-${mode}.png` });
     if (label !== 'desktop') await p.screenshot({ path: `${out}/game-${label}.png` });
     let rounds = 0, moves = 0, shot = false;
     const t0 = Date.now();
     while (rounds < (label === 'iphone' ? 3 : 1) && Date.now() - t0 < 90000) {
       if (await p.isVisible('#panel:not([hidden]) .btn.primary')) {
         const title = await p.textContent('#panelTitle');
-        if (/round|Match/.test(title)) { rounds++; if (rounds === 1 && label === 'iphone') await p.screenshot({ path: `${out}/round-over.png` }); }
+        if (title !== 'Paused') { rounds++; if (rounds === 1 && label === 'iphone') await p.screenshot({ path: `${out}/round-over.png` }); if (label === 'desktop') await p.screenshot({ path: `${out}/end-${mode}.png` }); }
+        if (label === 'desktop' || /Share/.test(await p.textContent('#panel .btn.primary'))) break;
         await p.click('#panel .btn.primary');
         await p.waitForTimeout(150);
         continue;
@@ -49,8 +56,9 @@ const out = process.argv[3] || '.';
       } catch (e) { if (!/Timeout|detached|not attached/.test(e.message)) throw e; }   // the table redrew under the tap: try again
       await p.waitForTimeout(60);
     }
-    console.log(`${label}: ${rounds} rounds, ${moves} of your moves`);
-    if (!rounds) errs.push(`${label}: no round finished`);
+    console.log(`${label} ${mode}: ${rounds} rounds, ${moves} of your moves`);
+    if (!rounds) errs.push(`${label} ${mode}: no round finished`);
+    }
     if (label === 'iphone') {
       await p.click('#gMenu'); await p.click('#panelBtns >> text=Settings'); await p.screenshot({ path: `${out}/settings.png` });
       await p.click('#settings .back-btn'); await p.click('#panel .btn.primary >> nth=0').catch(() => {});

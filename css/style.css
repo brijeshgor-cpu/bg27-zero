@@ -258,3 +258,19 @@ small{font-size:12px;color:var(--mute);font-weight:500}
 .card.back-face .bigs{width:46%}
 .discard .card.land{animation:land2 .26s cubic-bezier(.22,.8,.3,1)}
 @keyframes land2{0%{transform:rotate(var(--rot,0deg)) scale(1.12);opacity:.5}100%{transform:rotate(var(--rot,0deg)) scale(1);opacity:1}}
+
+/* v6 (owner): game modes */
+.modelist{display:grid;gap:10px;padding:6px 0 10px}
+.modecard{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .08s}
+.modecard:hover{border-color:var(--line2)}
+.modecard:active{transform:scale(.99)}
+.modecard.daily{border-color:var(--accent)}
+.modecard .mh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.modecard b{font:800 18px/1.2 Inter,sans-serif;letter-spacing:-.02em}
+.modecard .mins{font-size:12px;color:var(--mute);font-weight:600;white-space:nowrap}
+.modecard .md{font-size:14px;color:var(--mute);line-height:1.4}
+.modecard small{color:var(--accent);font-weight:600}
+.drawpile .peek{position:absolute;left:0;top:0;box-shadow:0 0 0 2px var(--accent)}
+.drawpile .peek .cn::after{content:" next";font-weight:600;font-size:.7em;opacity:.8}
+.seat.done{opacity:.4}
+.seat.done .ct{color:var(--bad)}

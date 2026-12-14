@@ -43,5 +43,10 @@ No build step and no libraries. See README.md for the rules, the architecture an
    `translate3d(var(--x), var(--y))` and slide, never rebuilt (rebuilding made them jump and lost the lift). Flights use
    the Web Animations API with an arc (`fly()`): plays land on the hidden pile card, draws fly face down to their own
    slot in your hand (`INCOMING`), and each round deals your seven cards from the deck.
-3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), daily seeded challenge, card-flight
-   animations, achievements.
+   v6 (owner: game modes from his list, no Countdown): `src/engine/modes.js` (`MODES`, `MODE_ORDER`) gives each mode its
+   bots and rules; rules are data in `DEFAULT_RULES` (handSize, deck spec, wins, chaos, elim, peek). Chaos events run in
+   `advance()` every `CHAOS_EVERY` turns (pass, recolour, gift, flip); Elimination knocks out the most cards every
+   `elim` laps (`eliminate()`, an `out` event). Mode progress (stage, lives, day) is in `M.meta`, saved with the match.
+   Menu Play opens the mode picker; records have a By-mode table. Queued banners are dropped when a round ends
+   (`clearBanner()`).
+3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.

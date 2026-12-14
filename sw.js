@@ -1,9 +1,9 @@
 // Network first, cache as the fallback: you always get the newest build when online, and the game still opens offline.
 // Bump VERSION with each release so old caches are cleared.
-const VERSION = 'zero-v5';
+const VERSION = 'zero-v6';
 const CORE = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'version.json', 'icons/icon-192.png',
   'src/ui/main.js', 'src/ui/store.js', 'src/ui/audio.js',
-  'src/engine/rng.js', 'src/engine/config.js', 'src/engine/cards.js', 'src/engine/game.js', 'src/engine/bot.js'];
+  'src/engine/rng.js', 'src/engine/config.js', 'src/engine/cards.js', 'src/engine/game.js', 'src/engine/bot.js', 'src/engine/modes.js'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

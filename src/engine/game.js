@@ -1,6 +1,6 @@
 // The rules of BG27 Zero as a state machine, shared by the UI and the simulator. No DOM here.
 import { rng, hashSeed } from './rng.js';
-import { SUITS, HAND_SIZE, CATCH_PENALTY, DEFAULT_RULES, DECK_SIZE } from './config.js';
+import { SUITS, CATCH_PENALTY, DEFAULT_RULES, STANDARD_DECK, CHAOS_EVERY, CHAOS_KINDS } from './config.js';
 import { buildDeck, shuffle, matches, isWild, isNumber, drawValue, points } from './cards.js';
 
 export function createMatch({ seed = 1, players, rules = {} }) {
@@ -20,15 +20,18 @@ export function startRound(match) {
   match.roundNo++;
   const n = match.players.length;
   const r = rng(hashSeed(match.seed, 'round', match.roundNo));
-  const deck = shuffle(buildDeck(), r);
+  const deck = shuffle(buildDeck(match.rules.deck || STANDARD_DECK), r);
+  const total = deck.length;
   const hands = Array.from({ length: n }, () => []);
-  for (let k = 0; k < HAND_SIZE; k++) for (let p = 0; p < n; p++) hands[p].push(deck.pop());
+  for (let k = 0; k < match.rules.handSize; k++) for (let p = 0; p < n; p++) hands[p].push(deck.pop());
   // The first card turned up is always a number card; anything else goes to the bottom of the deck.
   let start = deck.pop();
   while (!isNumber(start)) { deck.unshift(start); start = deck.pop(); }
   const dealer = (match.roundNo - 1) % n;
   const s = {
-    n, r, deck, hands,
+    n, r, deck, hands, total,
+    out: new Set(),         // players knocked out (Elimination)
+    elimAt: match.rules.elim ? match.rules.elim * n : 0,
     discard: [start],
     colour: start.s,
     dir: 1,
@@ -50,7 +53,15 @@ export function startRound(match) {
 
 const emit = (s, e) => { s.events.push(e); };
 export const topCard = (s) => s.discard[s.discard.length - 1];
-export const nextPlayer = (s, from = s.turn, k = 1) => (((from + s.dir * k) % s.n) + s.n) % s.n;
+export function nextPlayer(s, from = s.turn, k = 1) {
+  let x = from;
+  for (let i = 0; i < k; i++) {
+    let guard = 0;
+    do { x = (((x + s.dir) % s.n) + s.n) % s.n; } while (s.out.has(x) && ++guard < s.n);
+  }
+  return x;
+}
+export const activePlayers = (s) => Array.from({ length: s.n }, (_, i) => i).filter((i) => !s.out.has(i));
 export const cardById = (s, p, id) => s.hands[p].find((c) => c.id === id);
 export const totalCards = (s) => s.deck.length + s.discard.length + s.hands.reduce((a, h) => a + h.length, 0);
 
@@ -105,12 +116,58 @@ export function isEcho(s, p, ids, rules) {
   return !!(a && b && isNumber(a) && isNumber(b) && a.v === b.v && a.s !== b.s && legalSingles(s, p).includes(a));
 }
 
-function advance(s, skip = 0) {
+function advance(match, s, skip = 0) {
   if (skip) emit(s, { t: 'skip', p: nextPlayer(s) });
   s.turn = nextPlayer(s, s.turn, 1 + skip);
   s.turnNo++;
   if (s.unsafe && s.turnNo >= s.unsafe.expires) s.unsafe = null;
+  if (match.rules.chaos && s.turnNo % CHAOS_EVERY === 0) chaos(s);
+  if (match.rules.elim && s.turnNo >= s.elimAt && eliminate(match, s)) return;
   emit(s, { t: 'turn', p: s.turn });
+}
+
+// Chaos mode: one random event, drawn from the round's own seeded stream.
+function chaos(s) {
+  const kind = CHAOS_KINDS[Math.floor(s.r() * CHAOS_KINDS.length)];
+  const act = activePlayers(s);
+  if (kind === 'pass') {
+    const moved = s.hands.map((h) => h);
+    for (const p of act) s.hands[nextPlayer(s, p)] = moved[p];
+    s.called.fill(false); s.unsafe = null; s.lack.forEach((x) => x.clear());
+    emit(s, { t: 'chaos', kind });
+  } else if (kind === 'recolour') {
+    const others = SUITS.filter((x) => x !== s.colour);
+    s.colour = others[Math.floor(s.r() * others.length)];
+    emit(s, { t: 'chaos', kind, colour: s.colour });
+  } else if (kind === 'gift') {
+    const p = act.reduce((a, b) => (s.hands[b].length < s.hands[a].length ? b : a), act[0]);
+    emit(s, { t: 'chaos', kind, p });
+    drawCards(s, p, 2, 'chaos');
+  } else {
+    s.dir *= -1;
+    emit(s, { t: 'chaos', kind });
+    emit(s, { t: 'flip', dir: s.dir });
+  }
+}
+
+// Elimination mode: knock out the player holding the most cards (ties: most points, then the later seat).
+// Returns true if that ended the round.
+function eliminate(match, s) {
+  const act = activePlayers(s);
+  const worth = (p) => s.hands[p].length * 1000 + s.hands[p].reduce((a, c) => a + points(c), 0);
+  const p = act.reduce((a, b) => (worth(b) >= worth(a) ? b : a), act[0]);
+  const cards = s.hands[p].length;
+  s.deck.unshift(...s.hands[p]);
+  s.hands[p] = [];
+  s.out.add(p);
+  if (s.unsafe && s.unsafe.p === p) s.unsafe = null;
+  if (s.pending && s.turn === p) s.pending = 0;
+  emit(s, { t: 'out', p, cards });
+  const left = activePlayers(s);
+  if (left.length === 1) { endRound(match, s, left[0]); return true; }
+  s.elimAt = s.turnNo + match.rules.elim * left.length;
+  if (s.turn === p) { s.turn = nextPlayer(s, p); s.phase = 'play'; s.drawnId = null; }
+  return false;
 }
 
 function mostHeld(hand) {
@@ -127,12 +184,12 @@ export function apply(match, a) {
   if (!s || s.phase === 'over') return { ok: false, err: 'Round is over' };
   switch (a.type) {
     case 'play': return play(match, s, a);
-    case 'draw': return draw(s, a.p);
+    case 'draw': return draw(match, s, a.p);
     case 'pass':
       if (s.turn !== a.p || s.phase !== 'drawn') return { ok: false, err: 'Nothing to keep' };
       s.phase = 'play'; s.drawnId = null;
       emit(s, { t: 'keep', p: a.p });
-      advance(s);
+      advance(match, s);
       return { ok: true };
     case 'call':
       if (s.hands[a.p].length > 2) return { ok: false, err: 'Call when you are down to your last card' };
@@ -182,7 +239,7 @@ function play(match, s, a) {
     else if (last.v === 'flip') {
       s.dir *= -1;
       emit(s, { t: 'flip', dir: s.dir });
-      if (s.n === 2) skip = 1;
+      if (activePlayers(s).length === 2) skip = 1;
     } else if (drawValue(last)) {
       if (match.rules.stack) {
         s.pending += drawValue(last);
@@ -203,17 +260,17 @@ function play(match, s, a) {
     s.unsafe = { p, expires: s.turnNo + 2 };
     emit(s, { t: 'unsafe', p });
   }
-  advance(s, skip);
+  advance(match, s, skip);
   return { ok: true };
 }
 
-function draw(s, p) {
+function draw(match, s, p) {
   if (s.turn !== p || s.phase !== 'play') return { ok: false, err: 'Not your turn' };
   if (s.pending) {
     const k = s.pending;
     s.pending = 0;
     drawCards(s, p, k, 'stack');
-    advance(s);
+    advance(match, s);
     return { ok: true };
   }
   if (!legalSingles(s, p).length) s.lack[p].add(s.colour);
@@ -221,7 +278,7 @@ function draw(s, p) {
   if (c && matches(c, topCard(s), s.colour)) {
     s.phase = 'drawn';
     s.drawnId = c.id;
-  } else advance(s);
+  } else advance(match, s);
   return { ok: true };
 }
 
@@ -231,14 +288,15 @@ function endRound(match, s, p) {
   const left = s.hands.map((h) => h.reduce((a, c) => a + points(c), 0));
   const pts = left.reduce((a, x, i) => (i === p ? a : a + x), 0);
   match.players[p].score += pts;
-  match.history.push({ round: match.roundNo, winner: p, pts, left, cards: s.hands.map((h) => h.length) });
+  match.history.push({ round: match.roundNo, winner: p, pts, left, cards: s.hands.map((h) => h.length), out: [...s.out] });
   emit(s, { t: 'win', p, pts });
-  if (match.players[p].score >= match.rules.target) {
+  const wins = match.history.filter((h) => h.winner === p).length;
+  if ((match.rules.target && match.players[p].score >= match.rules.target) || (match.rules.wins && wins >= match.rules.wins)) {
     match.over = true;
     match.winner = p;
   }
 }
 
 export function checkInvariant(s) {
-  return totalCards(s) === DECK_SIZE;
+  return totalCards(s) === s.total;
 }

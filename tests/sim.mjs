@@ -3,14 +3,15 @@
 import { createMatch, startRound, apply, legalPlays, checkInvariant } from '../src/engine/game.js';
 import { botTurn, botCatchPlan } from '../src/engine/bot.js';
 import { BOT_NAMES } from '../src/engine/config.js';
+import { MODES } from '../src/engine/modes.js';
 
 const N = Number(process.argv[2]) || 400;
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) fails++; };
 
-function playMatch(seed, levels, rules = {}) {
+function playMatch(seed, levels, rules = {}, maxRounds = 0) {
   const m = createMatch({ seed, players: levels.map((l, i) => ({ name: BOT_NAMES[i], bot: true, level: l })), rules });
-  const st = { rounds: 0, turns: 0, echoes: 0, catches: 0, illegal: 0, broken: 0, stuck: 0 };
+  const st = { rounds: 0, turns: 0, echoes: 0, catches: 0, illegal: 0, broken: 0, stuck: 0, outActs: 0, outs: 0, chaos: 0 };
   while (!m.over && m.roundNo < 60) {
     const s = startRound(m);
     st.rounds++;
@@ -18,6 +19,7 @@ function playMatch(seed, levels, rules = {}) {
     while (s.phase !== 'over') {
       if (++steps > 4000) { st.stuck++; break; }
       const p = s.turn;
+      if (s.out.has(p)) st.outActs++;
       const a = botTurn(m, p);
       if (a.type === 'play') {
         const legal = legalPlays(s, p, m.rules).some((o) => o.cards.join() === a.cards.join());
@@ -34,13 +36,16 @@ function playMatch(seed, levels, rules = {}) {
       }
       if (!checkInvariant(s)) st.broken++;
     }
+    st.outs += s.out.size;
+    st.chaos += s.events.filter((e) => e.t === 'chaos').length;
+    if (maxRounds && m.roundNo >= maxRounds) break;
   }
   return { m, st };
 }
 
 function batch(levels, rules, n = N, seed0 = 1000) {
   const wins = Array(levels.length).fill(0), roundWins = Array(levels.length).fill(0);
-  const tot = { rounds: 0, turns: 0, echoes: 0, catches: 0, illegal: 0, broken: 0, stuck: 0, unfinished: 0 };
+  const tot = { rounds: 0, turns: 0, echoes: 0, catches: 0, illegal: 0, broken: 0, stuck: 0, unfinished: 0, outActs: 0, outs: 0, chaos: 0 };
   for (let i = 0; i < n; i++) {
     const { m, st } = playMatch(seed0 + i, levels, rules);
     for (const k of Object.keys(st)) tot[k] += st[k];
@@ -78,6 +83,27 @@ check(two.tot.illegal + two.tot.broken + two.tot.stuck + two.tot.unfinished === 
 
 const a = playMatch(42, ['normal', 'hard', 'easy', 'normal']).m.history, b = playMatch(42, ['normal', 'hard', 'easy', 'normal']).m.history;
 check(JSON.stringify(a) === JSON.stringify(b), 'the same seed replays the same match');
+
+// Game modes
+const S = { opponents: 3, level: 'normal', target: 500, echo: true, stack: false };
+for (const [id, md] of Object.entries(MODES)) {
+  const levels = ['normal', ...(id === 'tournament' ? md.bots(S, 2) : md.bots(S))];
+  const rules = md.rules(S);
+  const n = Math.ceil(N / 4);
+  const t = { rounds: 0, turns: 0, bad: 0, outs: 0, chaos: 0, over: 0 };
+  for (let i = 0; i < n; i++) {
+    const { m, st } = playMatch(20000 + i, levels, rules, id === 'survival' ? 8 : 0);
+    t.rounds += st.rounds; t.turns += st.turns; t.outs += st.outs; t.chaos += st.chaos;
+    t.bad += st.illegal + st.broken + st.stuck + st.outActs;
+    if (m.over || id === 'survival') t.over++;
+  }
+  const extra = id === 'elimination' ? `, ${(t.outs / t.rounds).toFixed(2)} knocked out a round` : id === 'chaos' ? `, ${(t.chaos / t.rounds).toFixed(1)} chaos events a round` : '';
+  check(t.bad === 0 && t.over === n, `${md.name}: ${n} matches clean, ${(t.rounds / n).toFixed(1)} rounds, ${(t.turns / t.rounds).toFixed(1)} turns a round${extra}`);
+}
+const q = playMatch(77, ['normal', 'normal', 'normal', 'normal'], MODES.quick.rules(S)).m;
+check(q.roundNo === 1 && q.over, 'Quick Play is one round');
+const el = batch(['normal', 'normal', 'normal', 'normal'], MODES.elimination.rules(S), Math.ceil(N / 4), 30000);
+check(el.tot.outs > 0, 'Elimination knocks players out');
 
 console.log(`\n${fails ? fails + ' FAILED' : 'All passed'} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 process.exit(fails ? 1 : 0);

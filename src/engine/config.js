@@ -24,7 +24,15 @@ export const HAND_SIZE = 7;
 export const CATCH_PENALTY = 2;          // cards drawn when caught not calling "Last card!"
 export const POINTS = { action: 20, wild: 50 }; // number cards score their face value
 export const TARGETS = [200, 500];
-export const DEFAULT_RULES = { echo: true, stack: false, target: 500 };
+// Rules of a match. target: points to win (0 = none). wins: round wins to win (0 = none). handSize: cards dealt.
+// deck: per-suit counts and wilds (null = the standard 112). chaos: a chaos event every CHAOS_EVERY turns.
+// elim: knock out the player holding the most cards every `elim` laps of the table. peek: show the next card (UI).
+export const DEFAULT_RULES = { echo: true, stack: false, target: 500, wins: 0, handSize: 7, deck: null, chaos: false, elim: 0, peek: false };
+export const STANDARD_DECK = { numberCopies: 2, actionCopies: 2, wilds: { shift: 4, plus4: 4 } };
+export const CHAOS_DECK = { numberCopies: 2, actionCopies: 4, wilds: { shift: 8, plus4: 8 } };      // 152 cards
+export const TACTICAL_DECK = { numberCopies: 2, actionCopies: 1, wilds: { shift: 4, plus4: 0 } };   // 96 cards
+export const CHAOS_EVERY = 8;
+export const CHAOS_KINDS = ['pass', 'recolour', 'gift', 'flip'];
 
 // Bots. callRate: chance they remember to call "Last card!". catchRate: chance they catch an opponent who forgot.
 // catchDelay: ms range before they try (the forgetful player can still call in that window).

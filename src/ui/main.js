@@ -4,6 +4,8 @@ import { botTurn, botCatchPlan } from '../engine/bot.js';
 import { SUITS, SUIT_INFO, CARD_NAME, BOT_NAMES, PACE, EXTRA, START, FLY_MS } from '../engine/config.js';
 import { isWild, isNumber, cardLabel } from '../engine/cards.js';
 import { rng, hashSeed } from '../engine/rng.js';
+import { MODES, MODE_ORDER, dayKey, daySeed, mostCards } from '../engine/modes.js';
+import { activePlayers } from '../engine/game.js';
 import { loadSettings, saveSettings, loadStats, saveStats, loadMatch, saveMatch, clearMatch } from './store.js';
 import { sfx, setSound } from './audio.js';
 
@@ -20,6 +22,7 @@ let FEED = [];                // recent moves, newest first: { p, text }
 let extraPause = 0;           // added to the next bot's wait after something that changed the game
 let flights = [];             // card flights to run after the next render
 let fromRects = {};           // where your played cards were, for their flight
+let meOut = false;
 let fresh = new Set();        // cards that just landed in your hand, marked until your next move
 const TURBO = new URLSearchParams(location.search).has('turbo') ? 0.15 : 1;   // tests only: fast bots
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -32,7 +35,7 @@ function show(id) {
 }
 let backTo = 'menu';
 document.querySelectorAll('.back-btn').forEach((b) => b.addEventListener('click', () => { show(backTo); if (backTo === 'game') { render(); unsafeKey = null; schedule(); } }));
-function openPage(id, from) { backTo = from; if (id === 'settings') drawSettings(); if (id === 'records') drawRecords(); if (id === 'how') drawHow(); show(id); }
+function openPage(id, from) { backTo = from; if (id === 'modes') drawModes(); if (id === 'settings') drawSettings(); if (id === 'records') drawRecords(); if (id === 'how') drawHow(); show(id); }
 
 function toast(msg, ms = 1800) {
   const t = $('toast');
@@ -64,14 +67,28 @@ const valueName = (c) => (isNumber(c) ? c.v : CARD_NAME[c.v]);
 const shapeDot = (s) => `<i class="sh ${SUIT_INFO[s].shape}" style="background:var(--${s})"></i>`;
 
 // ---------- match lifecycle ----------
-function newMatch() {
-  const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+// meta: { mode, stage (Tournament), lives and survived (Survival), day (Daily) }
+function newMatch(mode = 'classic', meta = {}) {
+  const md = MODES[mode];
+  const stage = meta.stage || 0;
+  const day = mode === 'daily' ? dayKey() : null;
+  const seed = day ? daySeed(day) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+  const levels = md.bots(S, stage);
   const r = rng(hashSeed(seed, 'names'));
-  const names = [...BOT_NAMES].sort(() => r() - 0.5).slice(0, S.opponents);
-  const players = [{ name: 'You' }, ...names.map((n) => ({ name: n, bot: true, level: S.level }))];
-  M = createMatch({ seed, players, rules: { echo: S.echo, stack: S.stack, target: S.target } });
+  const names = [...BOT_NAMES].sort(() => r() - 0.5).slice(0, levels.length);
+  const players = [{ name: 'You' }, ...names.map((n, i) => ({ name: n, bot: true, level: levels[i] }))];
+  M = createMatch({ seed, players, rules: md.rules(S) });
+  M.meta = { mode, stage, lives: meta.lives ?? md.lives ?? 0, survived: meta.survived || 0, day, done: false };
   nextRound();
   show('game');
+}
+const modeOf = () => (M && M.meta ? M.meta.mode : 'classic');
+function recordMode(won) {
+  const id = modeOf();
+  const r = ST.modes[id] || { played: 0, won: 0 };
+  r.played++; if (won) r.won++;
+  ST.modes[id] = r;
+  saveStats(ST);
 }
 
 function nextRound() {
@@ -96,7 +113,7 @@ function nextRound() {
 function persist() {
   if (!M) return;
   saveMatch({ seed: M.seed, players: M.players.map((p) => ({ name: p.name, bot: p.bot, level: p.level })), rules: M.rules,
-    roundNo: M.roundNo, start: M.start, log: M.log });
+    roundNo: M.roundNo, start: M.start, log: M.log, meta: M.meta });
 }
 
 function resume() {
@@ -110,10 +127,10 @@ function resume() {
     startRound(m);
     for (const a of sv.log) if (!apply(m, a).ok) throw new Error('replay');
     if (!checkInvariant(m.round)) throw new Error('cards');
-    M = m; M.start = sv.start; M.log = sv.log;
+    M = m; M.start = sv.start; M.log = sv.log; M.meta = sv.meta || { mode: 'classic', stage: 0, lives: 0, survived: 0 };
     evAt = M.round.events.length; sel = []; unsafeKey = null; FEED = [{ p: M.round.turn, text: 'Match resumed' }]; extraPause = START; prevHandIds = new Set(M.round.hands[ME].map((c) => c.id));
     resetHand(); show('game'); render();
-    if (M.round.phase === 'over') roundOver(true); else schedule();
+    if (M.round.phase === 'over') roundOver(true); else if (M.round.out.has(ME)) knockedOut(true); else schedule();
     return true;
   } catch (e) { clearMatch(); return false; }
 }
@@ -136,6 +153,7 @@ function act(a, live = true) {
   render();
   runFlights();
   if (s.phase === 'over') { clearTimers(); setTimeout(() => roundOver(false), 1100); return true; }
+  if (meOut) { meOut = false; clearTimers(); setTimeout(() => knockedOut(false), 1300); return true; }
   schedule();
   return true;
 }
@@ -187,6 +205,7 @@ function narrate() {
   const add = (p, text) => { if (!entry) entry = { p, parts: [] }; entry.parts.push(text); };
   let myTurnNow = false, lastPlayer = null;
   const hit = { n: 0, by: null, why: '', skip: false };
+  let chaosNote = null;
   for (; evAt < s.events.length; evAt++) {
     const e = s.events[evAt];
     switch (e.t) {
@@ -231,6 +250,23 @@ function narrate() {
         break;
       case 'turn': if (e.p === ME) myTurnNow = true; break;
       case 'reshuffle': add(s.turn, 'pile reshuffled'); break;
+      case 'chaos': {
+        const msg = e.kind === 'pass' ? ['Hands pass on', 'Every hand moves to the next player']
+          : e.kind === 'recolour' ? [`Colour is now ${SUIT_INFO[e.colour].name}`, 'The active colour changed']
+          : e.kind === 'gift' ? [`${e.p === ME ? 'You draw' : M.players[e.p].name + ' draws'} 2`, 'The player with the fewest cards draws 2']
+          : ['Direction flips', 'Play now goes the other way'];
+        FEED.unshift({ p: s.turn, text: `Chaos: ${msg[0].charAt(0).toLowerCase() + msg[0].slice(1)}` });
+        chaosNote = msg;
+        if (e.kind === 'pass') fresh = new Set(s.hands[ME].map((c) => c.id));
+        extraPause += EXTRA;
+        break;
+      }
+      case 'out':
+        FEED.unshift({ p: e.p, text: `${e.p === ME ? 'You are' : M.players[e.p].name + ' is'} knocked out with ${e.cards} card${e.cards === 1 ? '' : 's'}`, hit: e.p === ME });
+        if (e.p === ME) meOut = true; else toast(`${M.players[e.p].name} is knocked out`);
+        sfx.penalty();
+        extraPause += EXTRA;
+        break;
       default: break;
     }
   }
@@ -241,18 +277,23 @@ function narrate() {
   if ((hit.n && !(hit.why === 'stack' && lastPlayer == null)) || hit.skip) {
     const who = hit.by != null && hit.by !== ME ? M.players[hit.by].name : 'They';
     const card = hit.why === 'plus4' ? 'Shift +4' : hit.why === 'plus2' ? '+2' : 'stack';
-    if (hit.n) banner(`+${hit.n} cards`, true, `${who} played ${hit.why === 'stack' ? 'the last card of a stack' : card} on you${hit.skip ? ': you miss your turn' : ''}`, 2800);
+    if (hit.n && hit.why === 'chaos') banner(`+${hit.n} cards`, true, 'Chaos: the player with the fewest cards draws 2', 2800);
+    else if (hit.n) banner(`+${hit.n} cards`, true, `${who} played ${hit.why === 'stack' ? 'the last card of a stack' : card} on you${hit.skip ? ': you miss your turn' : ''}`, 2800);
     else banner('Turn skipped', true, `${who} played Block on you`, 2400);
   }
   FEED = FEED.slice(0, 3);
+  if (chaosNote && !(hit.n || hit.skip)) banner(`Chaos! ${chaosNote[0]}`, false, chaosNote[1], 2400);
   if (myTurnNow && s.turn === ME && s.phase === 'play') setTimeout(() => { if (myTurn()) { banner('Your turn'); sfx.turn(); } }, flights.length ? FLY_MS : 0);
 }
 
 let bannerTimer = null;
 let bannerUntil = 0;
+let bannerGen = 0;
+// Drop the banner and anything queued behind it (a queued "Your turn" must not show over the round result).
+function clearBanner() { bannerGen++; bannerUntil = 0; clearTimeout(bannerTimer); $('banner').classList.remove('show'); }
 function banner(text, alt, sub = '', ms = 1300) {
   const b = $('banner');
-  if (!alt && Date.now() < bannerUntil) { setTimeout(() => banner(text, alt, sub, ms), bannerUntil - Date.now()); return; }   // don't hide a penalty notice
+  if (!alt && Date.now() < bannerUntil) { const g = bannerGen; setTimeout(() => { if (g === bannerGen) banner(text, alt, sub, ms); }, bannerUntil - Date.now()); return; }   // don't hide a penalty notice
   b.innerHTML = '';
   b.append(text);
   if (sub) { const sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm); }
@@ -400,7 +441,7 @@ function render() {
   const s = M && M.round;
   if (!s) return;
   const n = s.n;
-  $('gRound').textContent = `Round ${M.roundNo} · to ${M.rules.target}`;
+  $('gRound').textContent = headerText(s);
 
   // seats: opponents in play order from your left
   const seats = $('seats');
@@ -412,6 +453,8 @@ function render() {
     d.className = 'seat' + (s.turn === q && s.phase !== 'over' ? ' turn' : '');
     d.dataset.p = q;
     let line = `${h} card${h === 1 ? '' : 's'}`, cls = '', over = '';
+    d.classList.toggle('done', s.out.has(q));
+    if (s.out.has(q)) line = 'Knocked out';
     if (s.unsafe && s.unsafe.p === q) over = `<button class="catch" data-catch="${q}" aria-label="Catch ${M.players[q].name}: they forgot to call">Catch!</button>`;
     else if (h === 1 && s.called[q]) { line = 'Last card!'; cls = ' last'; }
     else if (s.turn === q && s.phase !== 'over') { line = `Playing<span class="dots"><i></i><i></i><i></i></span>`; cls = ' play'; }
@@ -430,7 +473,18 @@ function render() {
   // piles
   const mine = myTurn();
   const legal = mine ? legalSingles(s, ME) : [];
-  $('deckLeft').textContent = `Draw · ${s.deck.length} left`;
+  $('deckLeft').textContent = `Draw · ${s.deck.length} left${M.rules.peek ? ' · next shown' : ''}`;
+  const dp0 = $('drawPile');
+  let pk = dp0.querySelector('.peek');
+  const nextCard = M.rules.peek ? s.deck[s.deck.length - 1] : null;
+  if (!nextCard) { if (pk) pk.remove(); }
+  else if (!pk || pk.dataset.id !== String(nextCard.id)) {
+    if (pk) pk.remove();
+    pk = cardEl(nextCard); pk.classList.add('peek'); pk.removeAttribute('aria-label');
+    pk.style.setProperty('--cw', (dp0.clientWidth || 96) + 'px');
+    dp0.appendChild(pk);
+    dp0.setAttribute('aria-label', `Draw a card. Next card: ${cardLabel(nextCard)}`);
+  }
   const dp = $('drawPile');
   dp.disabled = !(mine && s.phase === 'play');
   dp.classList.toggle('go', mine && s.phase === 'play' && !legal.length);
@@ -594,6 +648,7 @@ function scoreTable(showLeft) {
 }
 
 function roundOver(restored) {
+  clearBanner();
   const s = M.round;
   const last = M.history[M.history.length - 1];
   if (!restored) {
@@ -603,12 +658,68 @@ function roundOver(restored) {
     saveStats(ST);
     (s.winner === ME ? sfx.win : sfx.lose)();
   }
+  const mode = modeOf(), md = MODES[mode], meta = M.meta;
+  const again = ['Play again', 'primary', () => { closePanel(); newMatch(mode); }];
+  const toModes = ['Modes', '', () => { closePanel(); M = null; openPage('modes', 'menu'); }];
+  const wins = (p) => M.history.filter((h) => h.winner === p).length;
+
+  if (mode === 'survival') {
+    const losers = mostCards(s);
+    if (!restored) {
+      meta.survived++;
+      if (losers.includes(ME)) meta.lives--;
+      if (meta.lives <= 0) { ST.survivalBest = Math.max(ST.survivalBest, meta.survived - 1); recordMode(false); }
+      persist();
+    }
+    const lost = losers.includes(ME);
+    if (meta.lives <= 0) {
+      clearMatch();
+      openPanel('Survival over', `<p class="big-msg">${meta.survived - 1} round${meta.survived - 1 === 1 ? '' : 's'}</p><p>You finished round ${meta.survived} holding the most cards and lost your last life. Best: ${ST.survivalBest}</p>${scoreTable(true)}`, [again, toModes]);
+    } else {
+      openPanel(s.winner === ME ? 'You win the round' : `${M.players[s.winner].name} wins the round`,
+        `<p class="big-msg">${lost ? 'Life lost' : 'Safe'}</p><p>${lost ? 'You finished with the most cards.' : 'Someone else finished with more cards.'} Lives left: ${meta.lives} of 3 · rounds survived: ${meta.survived - (lost ? 1 : 0)}</p>${scoreTable(true)}`,
+        [['Next round', 'primary', () => nextRound()], ['Menu', '', () => { closePanel(); clearTimers(); show('menu'); }]]);
+    }
+    return;
+  }
+
+  if (M.over && mode !== 'classic' && mode !== 'chaos' && mode !== 'tactical') {
+    clearMatch();
+    const won = M.winner === ME;
+    if (!restored && !meta.done) { meta.done = true; recordMode(won && (mode !== 'tournament' || meta.stage === 2)); }
+    let title = won ? 'You win' : `${M.players[M.winner].name} wins`, line = '', btns = [again, toModes];
+    if (mode === 'duel') line = `${wins(ME)}–${wins(1)} in rounds`;
+    else if (mode === 'quick' || mode === 'elimination') line = won ? 'First to empty your hand' + (s.out.size ? ' or last one standing' : '') : `You finished with ${s.hands[ME].length} card${s.hands[ME].length === 1 ? '' : 's'}`;
+    else if (mode === 'daily') {
+      const order = M.players.map((p, i) => i).sort((a, b) => (a === s.winner ? -1 : b === s.winner ? 1 : s.hands[a].length - s.hands[b].length));
+      const place = order.indexOf(ME) + 1;
+      if (!restored && !ST.daily[meta.day]) { ST.daily[meta.day] = { won, place, turns: s.turnNo }; saveStats(ST); }
+      const first = ST.daily[meta.day];
+      title = won ? 'Daily won' : 'Daily done';
+      line = `${won ? 'You won' : 'You placed ' + place + ' of ' + M.players.length} in ${s.turnNo} turns.${first && (first.turns !== s.turnNo || first.won !== won) ? ' Your first try today counts.' : ''} New deal tomorrow.`;
+      btns = [['Share result', 'primary', () => shareDaily()], toModes];
+    } else if (mode === 'tournament') {
+      if (won && meta.stage < 2) {
+        title = `Stage ${meta.stage + 1} cleared`;
+        line = `Next: ${MODES.tournament.stages[meta.stage + 1].length} ${MODES.tournament.stages[meta.stage + 1][0]} bot${meta.stage + 1 ? 's' : ''}`;
+        btns = [[`Start stage ${meta.stage + 2}`, 'primary', () => { closePanel(); newMatch('tournament', { stage: meta.stage + 1 }); }], toModes];
+      } else if (won) {
+        title = 'Tournament champion';
+        if (!restored) { ST.titles++; saveStats(ST); }
+        line = `All three stages cleared. Titles: ${ST.titles}`;
+      } else { title = `Out at stage ${meta.stage + 1}`; line = `${M.players[M.winner].name} won two rounds first`; }
+    }
+    openPanel(title, `<p class="big-msg">${title}</p><p>${line}</p>${scoreTable(true)}`, btns);
+    return;
+  }
+
   if (M.over) {
     clearMatch();
     const won = M.winner === ME;
+    if (!restored && !meta.done) { meta.done = true; recordMode(won); }
     openPanel(won ? 'Match won' : 'Match over',
       `<p class="big-msg">${won ? 'You win the match' : M.players[M.winner].name + ' wins'}</p><p>${M.players[M.winner].score} points after ${M.roundNo} rounds</p>${scoreTable(true)}`,
-      [['New match', 'primary', () => { closePanel(); newMatch(); }], ['Menu', '', () => { closePanel(); M = null; show('menu'); }]]);
+      [again, toModes]);
   } else {
     openPanel(s.winner === ME ? 'You win the round' : `${M.players[s.winner].name} wins the round`,
       `<p class="big-msg">+${last.pts}</p><p>${s.winner === ME ? 'Points from the cards left in other hands' : 'Points to ' + M.players[s.winner].name}</p>${scoreTable(true)}`,
@@ -639,19 +750,19 @@ document.addEventListener('keydown', (e) => {
 function drawMenu() {
   const sv = loadMatch();
   $('mResume').hidden = !sv;
-  $('mPlay').textContent = sv ? 'New match' : 'Play';
+  $('mPlay').textContent = sv ? 'New game' : 'Play';
   $('menuLine').innerHTML = ST.matches ? `Matches won <b>${ST.wins}</b> of <b>${ST.matches}</b>` : 'Match the colour, the shape or the number';
 }
-$('mPlay').addEventListener('click', () => { sfx.unlock(); newMatch(); });
+$('mPlay').addEventListener('click', () => { sfx.unlock(); openPage('modes', 'menu'); });
 $('mResume').addEventListener('click', () => { sfx.unlock(); if (!resume()) { toast('Couldn’t restore that match'); drawMenu(); } });
 $('mHow').addEventListener('click', () => openPage('how', 'menu'));
 $('mRecords').addEventListener('click', () => openPage('records', 'menu'));
 $('mSettings').addEventListener('click', () => openPage('settings', 'menu'));
 
 const SETS = [
-  ['opponents', 'Opponents', 'Applies to your next match', [[1, '1'], [2, '2'], [3, '3']]],
+  ['opponents', 'Opponents', 'Classic mode', [[1, '1'], [2, '2'], [3, '3']]],
   ['level', 'Difficulty', 'How sharp the bots are, including catching you', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]],
-  ['target', 'Match length', 'Points to win the match', [[200, '200'], [500, '500']]],
+  ['target', 'Match length', 'Classic: points to win', [[200, '200'], [500, '500']]],
   ['echo', 'Echo', 'Play two same-number cards in one turn', [[true, 'On'], [false, 'Off']]],
   ['stack', 'Stacking', 'Pass +2 and +4 on by stacking', [[false, 'Off'], [true, 'On']]],
   ['pace', 'Bot speed', '', [['relaxed', 'Relaxed'], ['normal', 'Normal'], ['fast', 'Fast']]],
@@ -679,7 +790,7 @@ function drawSettings() {
     box.appendChild(row);
   }
   const note = document.createElement('p');
-  note.textContent = 'Opponents, difficulty, match length, Echo and stacking take effect in your next match.';
+  note.textContent = 'Opponents and match length apply to Classic. Difficulty applies to every mode except Tournament and the Daily Challenge. Changes take effect in your next game.';
   box.appendChild(note);
 }
 function applySettings() {
@@ -697,7 +808,11 @@ function drawRecords() {
     ['Rounds won', `${ST.roundWins} / ${ST.rounds}`], ['Best round', ST.bestRound ? ST.bestRound + ' pts' : '–'],
     ['Echoes played', ST.echoes], ['Bots caught', ST.catches], ['Times caught', ST.caught],
   ];
-  $('recBody').innerHTML = `<div class="stats">${tiles.map(([k, v]) => `<div class="stat"><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
+  if (ST.survivalBest) tiles.push(['Survival best', ST.survivalBest + ' rounds']);
+  if (ST.titles) tiles.push(['Tournament titles', ST.titles]);
+  const rows = MODE_ORDER.filter((id) => ST.modes[id]).map((id) => `<tr><td>${MODES[id].name}</td><td>${ST.modes[id].played}</td><td>${ST.modes[id].won}</td></tr>`).join('');
+  $('recBody').innerHTML = `<div class="stats">${tiles.map(([k, v]) => `<div class="stat"><small>${k}</small><b>${v}</b></div>`).join('')}</div>` +
+    (rows ? `<h2>By mode</h2><table class="tbl"><thead><tr><th>Mode</th><th>Played</th><th>Won</th></tr></thead><tbody>${rows}</tbody></table>` : '');
 }
 
 function drawHow() {
@@ -705,6 +820,59 @@ function drawHow() {
   if (box.childElementCount) return;
   [{ id: 0, s: 'coral', v: '7' }, { id: 1, s: 'saffron', v: '7' }, { id: 2, s: 'teal', v: 'block' }, { id: 3, s: 'indigo', v: 'flip' },
     { id: 4, s: 'coral', v: 'plus2' }, { id: 5, s: 'wild', v: 'shift' }, { id: 6, s: 'wild', v: 'plus4' }].forEach((c) => box.appendChild(cardEl(c)));
+}
+
+function headerText(s) {
+  const m = modeOf(), meta = M.meta || {};
+  const w = (p) => M.history.filter((h) => h.winner === p).length;
+  switch (m) {
+    case 'duel': return `Duel · ${w(ME)}–${w(1)} · first to 2`;
+    case 'quick': return 'Quick Play · one round';
+    case 'tournament': return `Tournament · stage ${meta.stage + 1} of 3 · wins ${w(ME)}`;
+    case 'chaos': return `Chaos · round ${M.roundNo} · to 200 · event in ${8 - (s.turnNo % 8)}`;
+    case 'elimination': return `Elimination · knockout in ${Math.max(0, s.elimAt - s.turnNo)} turns`;
+    case 'survival': return `Survival · lives ${meta.lives} of 3 · round ${M.roundNo}`;
+    case 'daily': return `Daily · ${meta.day}`;
+    case 'tactical': return `Tactical · round ${M.roundNo} · to 200`;
+    default: return `Round ${M.roundNo} · to ${M.rules.target}`;
+  }
+}
+
+function knockedOut(restored) {
+  clearBanner();
+  const s = M.round;
+  clearTimers();
+  const place = activePlayers(s).length + 1;
+  if (!restored && !M.meta.done) { M.meta.done = true; recordMode(false); }
+  clearMatch();
+  openPanel('Knocked out', `<p class="big-msg">${place}${place === 2 ? 'nd' : place === 3 ? 'rd' : 'th'} place</p><p>You held the most cards when the knockout came round.</p>`,
+    [['Play again', 'primary', () => { closePanel(); newMatch('elimination'); }], ['Modes', '', () => { closePanel(); M = null; openPage('modes', 'menu'); }]]);
+}
+
+async function shareDaily() {
+  const d = ST.daily[M.meta.day];
+  const text = `BG27 Zero Daily ${M.meta.day}: ${d.won ? 'won' : 'placed ' + d.place + ' of 4'} in ${d.turns} turns`;
+  try {
+    if (navigator.share) await navigator.share({ text, url: location.origin + location.pathname });
+    else { await navigator.clipboard.writeText(text + ' ' + location.origin + location.pathname); toast('Result copied'); }
+  } catch (e) { /* cancelled */ }
+}
+
+function drawModes() {
+  const box = $('modeList');
+  box.innerHTML = '';
+  for (const id of MODE_ORDER) {
+    const md = MODES[id], r = ST.modes[id];
+    let note = r ? `Won ${r.won} of ${r.played}` : 'Not played yet';
+    if (id === 'survival' && ST.survivalBest) note = `Best: ${ST.survivalBest} rounds`;
+    if (id === 'tournament' && ST.titles) note = `Titles: ${ST.titles} · ${note}`;
+    if (id === 'daily') { const d = ST.daily[dayKey()]; note = d ? `Today: ${d.won ? 'won' : 'placed ' + d.place} in ${d.turns} turns` : 'Today’s deal is ready'; }
+    const b = document.createElement('button');
+    b.className = 'modecard' + (id === 'daily' ? ' daily' : '');
+    b.innerHTML = `<span class="mh"><b>${md.name}</b><span class="mins">${md.mins}</span></span><span class="md">${md.desc}</span><small>${note}</small>`;
+    b.addEventListener('click', () => { sfx.unlock(); newMatch(id); });
+    box.appendChild(b);
+  }
 }
 
 applySettings();
