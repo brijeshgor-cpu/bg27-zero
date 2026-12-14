@@ -58,7 +58,7 @@ The engine never touches the DOM; the UI never decides a rule.
 | `src/ui/audio.js` | Synthesised sounds and vibration |
 | `sw.js`, `manifest.webmanifest`, `version.json` | Install and offline (network first). Bump `VERSION` in `sw.js` and `version.json` with each release |
 
-**Determinism and resume:** each match has a seed, and each round's deal comes from (seed, round). The game saves
+**Shuffling and resume:** each match gets a 128-bit random seed from the browser's cryptographic source, and each deal is a Fisher–Yates shuffle driven by a 128-bit generator (sfc32). `node tests/sim.mjs` checks the shuffle is fair. Each match has a seed, and each round's deal comes from (seed, round). The game saves
 the seed, the scores at the start of the round and the list of actions. Resume replays them to rebuild the round
 exactly.
 

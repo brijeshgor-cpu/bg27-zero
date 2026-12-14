@@ -66,4 +66,10 @@ No build step and no libraries. See README.md for the rules, the architecture an
    `--pw` on `.arena` (100 px on an iPhone 13, 116 with one opponent).
    v10 (owner: "I should be able to stack both 8's"): Echo no longer needs different colours; any two number cards
    with the same number can be played together (`legalPlays`, `isEcho`).
+   v11 (owner: make sure the shuffle is properly random): each match gets a 128-bit seed from `crypto.getRandomValues`
+   (`newSeed()`), and deals use `rng128()` (sfc32 seeded from four hashes) instead of one 32-bit mulberry32 seed, which
+   capped a round at ~4 billion possible deals. Fisher–Yates (`shuffle`) was already correct. Still fully seeded, so
+   resume and the Daily Challenge work; matches saved before this carry `rngv` 1 and keep the old generator.
+   `tests/sim.mjs` checks fairness: position chi-square over 60,000 shuffles, seed uniqueness, wilds per opening hand,
+   first-card colour, adjacent same-colour rate and no repeated opening hand in 20,000 deals.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.

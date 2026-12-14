@@ -1,11 +1,12 @@
 // The rules of BG27 Zero as a state machine, shared by the UI and the simulator. No DOM here.
-import { rng, hashSeed } from './rng.js';
+import { rng, rng128, hashSeed } from './rng.js';
 import { SUITS, CATCH_PENALTY, DEFAULT_RULES, STANDARD_DECK, CHAOS_EVERY, CHAOS_KINDS } from './config.js';
 import { buildDeck, shuffle, matches, isWild, isNumber, drawValue, points } from './cards.js';
 
-export function createMatch({ seed = 1, players, rules = {} }) {
+export function createMatch({ seed = 1, players, rules = {}, rngv = 2 }) {
   return {
     seed,
+    rngv,                   // 2: 128-bit shuffle (rng128); 1: matches saved before it, so they resume to the same deal
     rules: { ...DEFAULT_RULES, ...rules },
     players: players.map((p) => ({ name: p.name, bot: !!p.bot, level: p.level || 'normal', score: 0 })),
     roundNo: 0,
@@ -19,7 +20,7 @@ export function createMatch({ seed = 1, players, rules = {} }) {
 export function startRound(match) {
   match.roundNo++;
   const n = match.players.length;
-  const r = rng(hashSeed(match.seed, 'round', match.roundNo));
+  const r = match.rngv === 1 ? rng(hashSeed(match.seed, 'round', match.roundNo)) : rng128(match.seed, 'round', match.roundNo);
   const deck = shuffle(buildDeck(match.rules.deck || STANDARD_DECK), r);
   const total = deck.length;
   const hands = Array.from({ length: n }, () => []);

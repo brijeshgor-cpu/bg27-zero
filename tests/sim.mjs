@@ -4,6 +4,8 @@ import { createMatch, startRound, apply, legalPlays, checkInvariant } from '../s
 import { botTurn, botCatchPlan } from '../src/engine/bot.js';
 import { BOT_NAMES } from '../src/engine/config.js';
 import { MODES } from '../src/engine/modes.js';
+import { rng128, newSeed } from '../src/engine/rng.js';
+import { buildDeck, shuffle, isWild, isNumber } from '../src/engine/cards.js';
 
 const N = Number(process.argv[2]) || 400;
 let fails = 0;
@@ -104,6 +106,39 @@ const q = playMatch(77, ['normal', 'normal', 'normal', 'normal'], MODES.quick.ru
 check(q.roundNo === 1 && q.over, 'Quick Play is one round');
 const el = batch(['normal', 'normal', 'normal', 'normal'], MODES.elimination.rules(S), Math.ceil(N / 4), 30000);
 check(el.tot.outs > 0, 'Elimination knocks players out');
+
+// Shuffle fairness: every card equally likely in every position, no colour clumping, real deals look like chance.
+{
+  const D = 112, T = 60000, cnt = Array.from({ length: D }, () => new Float64Array(D));
+  const base = Array.from({ length: D }, (_, i) => i);
+  for (let t = 0; t < T; t++) { const a = shuffle(base.slice(), rng128('fair', t)); for (let pos = 0; pos < D; pos++) cnt[a[pos]][pos]++; }
+  const e = T / D; let chi = 0;
+  for (const row of cnt) for (const o of row) chi += (o - e) ** 2 / e;
+  const df = (D - 1) * (D - 1), z = (chi - df) / Math.sqrt(2 * df);
+  check(Math.abs(z) < 4, `shuffle: each card equally likely in each position (chi-square z = ${z.toFixed(2)})`);
+
+  const seeds = new Set(Array.from({ length: 20000 }, () => newSeed()));
+  check(seeds.size === 20000, 'new match seeds are unique (20,000 drawn, 128-bit)');
+
+  const R = 20000; let wilds = 0, same = 0, pairs = 0; const startSuit = {}, firstCard = new Map();
+  for (let i = 0; i < R; i++) {
+    const m = createMatch({ seed: newSeed(), players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }] });
+    const st = startRound(m);
+    wilds += st.hands[0].filter(isWild).length;
+    startSuit[st.discard[0].s] = (startSuit[st.discard[0].s] || 0) + 1;
+    const k = st.hands[0].map((c) => c.id).sort().join();
+    firstCard.set(k, (firstCard.get(k) || 0) + 1);
+    const deck = shuffle(buildDeck(), rng128(newSeed(), 'adj'));
+    for (let j = 1; j < deck.length; j++) { if (!isWild(deck[j]) && deck[j].s === deck[j - 1].s) same++; pairs++; }
+  }
+  const expW = 7 * 8 / 112;
+  check(Math.abs(wilds / R - expW) < 0.03, `opening hand: ${(wilds / R).toFixed(3)} wilds on average (chance: ${expW.toFixed(3)})`);
+  const sv = Object.values(startSuit), se = R / 4, sChi = sv.reduce((a, o) => a + (o - se) ** 2 / se, 0);
+  check(sv.length === 4 && sChi < 16.3, `first card on the pile: each colour about 25% (${sv.map((v) => (100 * v / R).toFixed(1) + '%').join(', ')})`);
+  const expSame = 4 * 26 * 25 / (112 * 111);
+  check(Math.abs(same / pairs - expSame) < 0.006, `no colour clumping: next card same colour ${(100 * same / pairs).toFixed(1)}% (chance: ${(100 * expSame).toFixed(1)}%)`);
+  check(Math.max(...firstCard.values()) === 1, `no opening hand repeated across ${R.toLocaleString()} deals`);
+}
 
 console.log(`\n${fails ? fails + ' FAILED' : 'All passed'} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 process.exit(fails ? 1 : 0);

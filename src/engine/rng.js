@@ -31,3 +31,32 @@ export function rng(seed) {
 }
 
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+// A 128-bit generator (sfc32) for shuffling. Its four state words come from hashing the seed with four salts, so a
+// long random seed (see newSeed) reaches far more deck orders than one 32-bit number could. Still fully seeded:
+// the same seed and parts always give the same shuffle, which is what resume and the Daily Challenge rely on.
+export function rng128(...parts) {
+  let a = hashSeed(...parts, 'a'), b = hashSeed(...parts, 'b'), c = hashSeed(...parts, 'c'), d = hashSeed(...parts, 'd') | 1;
+  const f = () => {
+    a >>>= 0; b >>>= 0; c >>>= 0; d >>>= 0;
+    const t = (a + b) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    d = (d + 1) | 0;
+    const u = (t + d) | 0;
+    c = (c + u) | 0;
+    return (u >>> 0) / 4294967296;
+  };
+  for (let i = 0; i < 16; i++) f();   // let the state mix before the first draw
+  f.range = (lo, hi) => lo + (hi - lo) * f();
+  return f;
+}
+
+// A fresh 128-bit match seed from the browser's cryptographic random source (Math.random as a fallback).
+export function newSeed() {
+  const w = new Uint32Array(4);
+  if (globalThis.crypto && crypto.getRandomValues) crypto.getRandomValues(w);
+  else for (let i = 0; i < 4; i++) w[i] = Math.floor(Math.random() * 4294967296);
+  return Array.from(w, (x) => x.toString(16).padStart(8, '0')).join('');
+}

@@ -3,7 +3,7 @@ import { createMatch, startRound, apply, legalSingles, legalPlays, isEcho, topCa
 import { botTurn, botCatchPlan } from '../engine/bot.js';
 import { SUITS, SUIT_INFO, CARD_NAME, BOT_NAMES, PACE, EXTRA, START, FLY_MS } from '../engine/config.js';
 import { isWild, isNumber, cardLabel } from '../engine/cards.js';
-import { rng, hashSeed } from '../engine/rng.js';
+import { rng, hashSeed, newSeed } from '../engine/rng.js';
 import { MODES, MODE_ORDER, dayKey, daySeed, mostCards } from '../engine/modes.js';
 import { activePlayers } from '../engine/game.js';
 import { loadSettings, saveSettings, loadStats, saveStats, loadMatch, saveMatch, clearMatch } from './store.js';
@@ -72,7 +72,7 @@ function newMatch(mode = 'classic', meta = {}) {
   const md = MODES[mode];
   const stage = meta.stage || 0;
   const day = mode === 'daily' ? dayKey() : null;
-  const seed = day ? daySeed(day) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+  const seed = day ? daySeed(day) : newSeed();
   const levels = md.bots(S, stage);
   const r = rng(hashSeed(seed, 'names'));
   const names = [...BOT_NAMES].sort(() => r() - 0.5).slice(0, levels.length);
@@ -112,7 +112,7 @@ function nextRound() {
 
 function persist() {
   if (!M) return;
-  saveMatch({ seed: M.seed, players: M.players.map((p) => ({ name: p.name, bot: p.bot, level: p.level })), rules: M.rules,
+  saveMatch({ seed: M.seed, rngv: M.rngv, players: M.players.map((p) => ({ name: p.name, bot: p.bot, level: p.level })), rules: M.rules,
     roundNo: M.roundNo, start: M.start, log: M.log, meta: M.meta });
 }
 
@@ -120,7 +120,7 @@ function resume() {
   const sv = loadMatch();
   if (!sv) return false;
   try {
-    const m = createMatch({ seed: sv.seed, players: sv.players, rules: sv.rules });
+    const m = createMatch({ seed: sv.seed, players: sv.players, rules: sv.rules, rngv: sv.rngv || 1 });
     m.roundNo = sv.roundNo - 1;
     m.history = sv.start.history;
     sv.start.scores.forEach((x, i) => { m.players[i].score = x; });
