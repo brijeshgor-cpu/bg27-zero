@@ -35,7 +35,7 @@ function show(id) {
 }
 let backTo = 'menu';
 document.querySelectorAll('.back-btn').forEach((b) => b.addEventListener('click', () => { show(backTo); if (backTo === 'game') { render(); unsafeKey = null; schedule(); } }));
-function openPage(id, from) { backTo = from; if (id === 'modes') drawModes(); if (id === 'settings') drawSettings(); if (id === 'records') drawRecords(); if (id === 'how') drawHow(); show(id); }
+function openPage(id, from) { backTo = from; if (id === 'settings') drawSettings(); if (id === 'records') drawRecords(); if (id === 'how') drawHow(); show(id); }
 
 function toast(msg, ms = 1800) {
   const t = $('toast');
@@ -660,7 +660,7 @@ function roundOver(restored) {
   }
   const mode = modeOf(), md = MODES[mode], meta = M.meta;
   const again = ['Play again', 'primary', () => { closePanel(); newMatch(mode); }];
-  const toModes = ['Modes', '', () => { closePanel(); M = null; openPage('modes', 'menu'); }];
+  const toModes = ['Modes', '', () => { closePanel(); M = null; show('menu'); }];
   const wins = (p) => M.history.filter((h) => h.winner === p).length;
 
   if (mode === 'survival') {
@@ -747,13 +747,68 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- menu, settings, records, how to ----------
+const MODE_ICON = {
+  classic: '<rect x="4" y="6" width="10" height="14" rx="2"/><path d="M10 6V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-4"/>',
+  duel: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c0-3 2.2-5 5-5s5 2 5 5M11 19c0-3 2.2-5 5-5s5 2 5 5"/>',
+  quick: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  tournament: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>',
+  chaos: '<path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c2 0 3-1.5 4-3M20 7h-3c-2 0-3 1.5-4 3M17 4l3 3-3 3M17 14l3 3-3 3"/>',
+  elimination: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  survival: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  daily: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  tactical: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+};
+const LEVEL_NAME = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const icon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true">${MODE_ICON[id]}</svg>`;
+function modeNote(id) {
+  const r = ST.modes[id];
+  if (id === 'survival' && ST.survivalBest) return `Best run ${ST.survivalBest} rounds`;
+  if (id === 'tournament' && ST.titles) return `${ST.titles} title${ST.titles > 1 ? 's' : ''}`;
+  return r ? `Won ${r.won} of ${r.played}` : '';
+}
+// One tap starts a mode, so ask before replacing a match in progress.
+function startMode(id) {
+  sfx.unlock();
+  const sv = loadMatch();
+  if (!sv) { newMatch(id); return; }
+  const was = (MODES[sv.meta?.mode] || MODES.classic).name;
+  openPanel(`Start ${MODES[id].name}?`, `<p class="pnote">Your ${was} match (round ${sv.roundNo}) will end.</p>`,
+    [[`Start ${MODES[id].name}`, 'primary', () => { closePanel(); newMatch(id); }], [`Continue ${was}`, '', () => { closePanel(); if (!resume()) drawMenu(); }]]);
+}
+
+// The main menu is the mode picker: Continue (if saved), today's challenge, then every other mode one tap away.
 function drawMenu() {
   const sv = loadMatch();
-  $('mResume').hidden = !sv;
-  $('mPlay').textContent = sv ? 'New game' : 'Play';
   $('menuLine').innerHTML = ST.matches ? `Matches won <b>${ST.wins}</b> of <b>${ST.matches}</b>` : 'Match the colour, the shape or the number';
+  const res = $('mResume');
+  res.hidden = !sv;
+  if (sv) {
+    const md = MODES[sv.meta?.mode] || MODES.classic;
+    res.innerHTML = `<span class="ic">${icon(sv.meta?.mode || 'classic')}</span><span class="rt"><b>Continue</b><small>${md.name} · round ${sv.roundNo}</small></span><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></span>`;
+  }
+  const d = ST.daily[dayKey()];
+  const when = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+  $('mDaily').classList.toggle('done', !!d);
+  $('mDaily').innerHTML = `<span class="dh"><span class="ic">${icon('daily')}</span><span class="dt"><small>${when}</small><b>Daily Challenge</b></span></span>
+    <span class="dd">${MODES.daily.short}. One round, one result to share.</span>
+    <span class="df"><span>${d ? `Today: ${d.won ? 'you won' : 'placed ' + d.place} in ${d.turns} turns` : 'Today’s deal is ready'}</span><span class="pill">${d ? 'Play again' : 'Play'}</span></span>`;
+  const grid = $('modeGrid');
+  grid.innerHTML = '';
+  for (const id of MODE_ORDER) {
+    if (id === 'daily') continue;
+    const md = MODES[id];
+    const sub = id === 'classic' ? `${S.opponents} bot${S.opponents > 1 ? 's' : ''} · ${LEVEL_NAME[S.level]} · to ${S.target}` : md.short;
+    const note = modeNote(id);
+    const b = document.createElement('button');
+    b.className = 'mtile' + (id === 'classic' ? ' lead' : '');
+    b.dataset.mode = id;
+    b.setAttribute('aria-label', `${md.name}: ${md.desc}`);
+    b.innerHTML = `<span class="ic">${icon(id)}</span><b>${md.name}</b><span class="ms">${sub}</span><span class="mf"><span>${md.mins.replace(' a round', '')}</span>${note ? `<em>${note}</em>` : ''}</span>`;
+    b.addEventListener('click', () => startMode(id));
+    grid.appendChild(b);
+  }
 }
-$('mPlay').addEventListener('click', () => { sfx.unlock(); openPage('modes', 'menu'); });
+$('mDaily').addEventListener('click', () => startMode('daily'));
 $('mResume').addEventListener('click', () => { sfx.unlock(); if (!resume()) { toast('Couldn’t restore that match'); drawMenu(); } });
 $('mHow').addEventListener('click', () => openPage('how', 'menu'));
 $('mRecords').addEventListener('click', () => openPage('records', 'menu'));
@@ -846,7 +901,7 @@ function knockedOut(restored) {
   if (!restored && !M.meta.done) { M.meta.done = true; recordMode(false); }
   clearMatch();
   openPanel('Knocked out', `<p class="big-msg">${place}${place === 2 ? 'nd' : place === 3 ? 'rd' : 'th'} place</p><p>You held the most cards when the knockout came round.</p>`,
-    [['Play again', 'primary', () => { closePanel(); newMatch('elimination'); }], ['Modes', '', () => { closePanel(); M = null; openPage('modes', 'menu'); }]]);
+    [['Play again', 'primary', () => { closePanel(); newMatch('elimination'); }], ['Modes', '', () => { closePanel(); M = null; show('menu'); }]]);
 }
 
 async function shareDaily() {
@@ -858,22 +913,6 @@ async function shareDaily() {
   } catch (e) { /* cancelled */ }
 }
 
-function drawModes() {
-  const box = $('modeList');
-  box.innerHTML = '';
-  for (const id of MODE_ORDER) {
-    const md = MODES[id], r = ST.modes[id];
-    let note = r ? `Won ${r.won} of ${r.played}` : 'Not played yet';
-    if (id === 'survival' && ST.survivalBest) note = `Best: ${ST.survivalBest} rounds`;
-    if (id === 'tournament' && ST.titles) note = `Titles: ${ST.titles} · ${note}`;
-    if (id === 'daily') { const d = ST.daily[dayKey()]; note = d ? `Today: ${d.won ? 'won' : 'placed ' + d.place} in ${d.turns} turns` : 'Today’s deal is ready'; }
-    const b = document.createElement('button');
-    b.className = 'modecard' + (id === 'daily' ? ' daily' : '');
-    b.innerHTML = `<span class="mh"><b>${md.name}</b><span class="mins">${md.mins}</span></span><span class="md">${md.desc}</span><small>${note}</small>`;
-    b.addEventListener('click', () => { sfx.unlock(); newMatch(id); });
-    box.appendChild(b);
-  }
-}
 
 applySettings();
 drawMenu();

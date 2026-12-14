@@ -49,4 +49,10 @@ No build step and no libraries. See README.md for the rules, the architecture an
    `elim` laps (`eliminate()`, an `out` event). Mode progress (stage, lives, day) is in `M.meta`, saved with the match.
    Menu Play opens the mode picker; records have a By-mode table. Queued banners are dropped when a round ends
    (`clearBanner()`).
+   v7 (owner: modes belong on the main menu): the menu is the mode picker (`drawMenu()`): compact header, Continue card
+   (saved match's mode and round), a featured Daily Challenge card (date, today's result, Play / Play again), a 2-column
+   grid of the other 8 modes (`.mtile[data-mode]`, icon from `MODE_ICON`, `short` tagline from `MODES`, length and
+   record; Classic shows your opponents, difficulty and target), and How to play / Records / Settings in a footer.
+   One tap starts a mode (`startMode()`); if a match is saved it asks first (Start X / Continue Y). The separate modes
+   screen is gone.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.

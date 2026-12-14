@@ -43,15 +43,9 @@ small{font-size:12px;color:var(--mute);font-weight:500}
 .mark .square,.back .square{background:var(--teal)}.mark .diamond,.back .diamond{background:var(--indigo)}
 
 /* menu */
-#menu{justify-content:center;padding:24px 22px;gap:22px}
-.logo{text-align:center}
-.logo h1{font:800 46px/1.05 Inter,sans-serif;margin:14px 0 0;letter-spacing:-.04em}
-.logo h1 span{color:var(--accent)}
 .tag{margin:16px 0 0;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-.rule{width:52px;height:3px;border-radius:2px;background:var(--accent);margin:14px auto 0}
 .pb-line{text-align:center;margin:0;color:var(--mute);min-height:1.4em}
 .pb-line b{color:var(--ink)}
-.menu-list{display:grid;gap:10px}
 
 /* bar */
 .bar{display:flex;align-items:center;gap:10px;padding:8px 12px;height:56px;flex:none}
@@ -260,17 +254,56 @@ small{font-size:12px;color:var(--mute);font-weight:500}
 @keyframes land2{0%{transform:rotate(var(--rot,0deg)) scale(1.12);opacity:.5}100%{transform:rotate(var(--rot,0deg)) scale(1);opacity:1}}
 
 /* v6 (owner): game modes */
-.modelist{display:grid;gap:10px;padding:6px 0 10px}
-.modecard{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .08s}
-.modecard:hover{border-color:var(--line2)}
-.modecard:active{transform:scale(.99)}
-.modecard.daily{border-color:var(--accent)}
-.modecard .mh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.modecard b{font:800 18px/1.2 Inter,sans-serif;letter-spacing:-.02em}
-.modecard .mins{font-size:12px;color:var(--mute);font-weight:600;white-space:nowrap}
-.modecard .md{font-size:14px;color:var(--mute);line-height:1.4}
-.modecard small{color:var(--accent);font-weight:600}
 .drawpile .peek{position:absolute;left:0;top:0;box-shadow:0 0 0 2px var(--accent)}
 .drawpile .peek .cn::after{content:" next";font-weight:600;font-size:.7em;opacity:.8}
 .seat.done{opacity:.4}
 .seat.done .ct{color:var(--bad)}
+
+/* v7: the main menu is the mode picker (owner: modes belong on the main menu) */
+#menu{padding:0}
+.mtop{display:flex;align-items:center;gap:14px;padding:18px 20px 6px}
+.mark.sm{grid-template-columns:repeat(2,14px);gap:5px;padding:9px;border-radius:13px}
+.mark.sm .sh{width:14px;height:14px}
+.mname h1{font:800 28px/1 Inter,sans-serif;margin:0;letter-spacing:-.035em}
+.mname h1 span{color:var(--accent)}
+.mname .tag{margin:7px 0 0;font-size:10.5px;letter-spacing:.16em;color:var(--mute)}
+.mscroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:8px 16px 18px;display:flex;flex-direction:column;gap:12px}
+.mscroll>*{flex:none}
+.mscroll .pb-line{text-align:left;font-size:13px;padding:0 4px;min-height:0}
+#menu svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#menu .ic{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:var(--panel2);color:var(--ink)}
+.resume,.dailyhero,.mtile{font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,transform .08s,background .15s}
+.resume:active,.dailyhero:active,.mtile:active{transform:scale(.985)}
+.resume{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--panel);border:1px solid var(--accent)}
+.mscroll .resume .ic{background:var(--accent);color:var(--on-accent)}
+.resume .rt{flex:1;display:flex;flex-direction:column}
+.resume b{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.resume .go{color:var(--accent)}
+.dailyhero{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:20px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));
+  background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 24%,var(--panel)) 0%,var(--panel) 72%)}
+.dailyhero .dh{display:flex;align-items:center;gap:12px}
+.mscroll .dailyhero .ic{background:color-mix(in srgb,var(--accent) 22%,var(--panel2));color:var(--accent)}
+.dailyhero .dt{display:flex;flex-direction:column}
+.dailyhero .dt small{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.dailyhero .dt b{font:800 22px/1.15 Inter,sans-serif;letter-spacing:-.03em}
+.dailyhero .dd{font-size:14px;color:var(--mute);line-height:1.4}
+.dailyhero .df{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:600;color:var(--mute)}
+.dailyhero .pill{flex:none;padding:9px 20px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:14px}
+.dailyhero.done .pill{background:transparent;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.dailyhero.done .df>span:first-child{color:var(--ink)}
+.msec{margin:6px 4px -2px;font:700 11.5px/1 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mtile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:136px;padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+@media (hover:hover){.mtile:hover,.resume:hover{border-color:var(--line2)}.mfoot button:hover{color:var(--ink);background:var(--panel)}}
+.mtile .ic{margin-bottom:8px}
+#menu .mtile.lead .ic{background:var(--accent);color:var(--on-accent)}
+.mtile b{font-size:16px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.mtile .ms{font-size:12.5px;color:var(--mute);line-height:1.35}
+.mtile .mf{margin-top:auto;padding-top:8px;display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11.5px;font-weight:600;color:var(--mute)}
+.mtile .mf em{font-style:normal;color:var(--accent)}
+.mfoot{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px 10px 8px;border-top:1px solid var(--line);background:var(--bg)}
+.mfoot button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border:0;border-radius:12px;background:none;color:var(--mute);font-size:12px;font-weight:600;cursor:pointer}
+.mfoot button:active{color:var(--ink);background:var(--panel)}
+#menu .mfoot svg{width:22px;height:22px}
+@media (min-width:700px){.mtop{padding-top:28px}.mname h1{font-size:32px}}
+.pnote{margin:0 0 6px;color:var(--mute);text-align:center}

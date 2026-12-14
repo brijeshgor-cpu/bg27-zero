@@ -15,13 +15,13 @@ const out = process.argv[3] || '.';
     await p.goto(url);
     await p.evaluate(() => localStorage.setItem('bg27zero.settings', JSON.stringify({ pace: 'fast', level: 'hard' })));
     await p.reload();
-    if (label === 'iphone') await p.screenshot({ path: `${out}/menu.png` });
-    await p.click('#mPlay');
-    if (label === 'iphone') await p.screenshot({ path: `${out}/modes.png` });
+    await p.screenshot({ path: `${out}/menu-${label}.png` });
+    if (label === 'iphone') await p.screenshot({ path: `${out}/menu-full.png`, fullPage: true });
     const modes = label === 'iphone' ? ['classic'] : label === 'se' ? ['quick'] : ['duel', 'tournament', 'chaos', 'elimination', 'survival', 'daily', 'tactical'];
     for (const mode of modes) {
-    if (mode !== modes[0]) { await p.evaluate(() => { document.getElementById('panel').hidden = true; }); await p.click('#gMenu'); await p.click('#panelBtns >> text=Quit to menu'); await p.click('#mPlay'); }
-    await p.click(`#modeList .modecard >> nth=${['classic', 'duel', 'quick', 'tournament', 'chaos', 'elimination', 'survival', 'daily', 'tactical'].indexOf(mode)}`);
+    if (mode !== modes[0]) { await p.evaluate(() => { document.getElementById('panel').hidden = true; }); await p.click('#gMenu'); await p.click('#panelBtns >> text=Quit to menu'); }
+    await p.click(mode === 'daily' ? '#mDaily' : `.mtile[data-mode="${mode}"]`);
+    if (await p.isVisible('#panelBtns >> text=Start')) { if (label === 'desktop' && mode === 'tournament') await p.screenshot({ path: `${out}/confirm.png` }); await p.click('#panelBtns .btn.primary'); }
     await p.waitForTimeout(300);
     if (label === 'desktop') await p.screenshot({ path: `${out}/mode-${mode}.png` });
     if (label !== 'desktop') await p.screenshot({ path: `${out}/game-${label}.png` });
