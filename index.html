@@ -46,20 +46,24 @@
       <div class="mode" id="gRound"></div>
       <button class="icon" id="gScores" aria-label="Scores"><svg viewBox="0 0 24 24"><path d="M6 20V10M12 20V4M18 20v-7"/></svg></button>
     </header>
-    <div class="seats" id="seats"></div>
-    <div class="dirline" id="dirLine"></div>
-    <div class="table" id="table">
-      <div class="pile">
-        <button class="drawpile" id="drawPile" aria-label="Draw a card">
-          <span class="back b3"></span><span class="back b2"></span><span class="back b1"><i class="sh circle"></i><i class="sh triangle"></i><i class="sh square"></i><i class="sh diamond"></i></span>
-        </button>
-        <small id="deckLeft"></small>
+    <div class="arena" id="arena">
+      <div class="slot s-top" id="slotTop"></div>
+      <div class="slot s-left" id="slotLeft"></div>
+      <div class="table" id="table">
+        <div class="pile">
+          <button class="drawpile" id="drawPile" aria-label="Draw a card">
+            <span class="back b3"></span><span class="back b2"></span><span class="back b1"><i class="sh circle"></i><i class="sh triangle"></i><i class="sh square"></i><i class="sh diamond"></i></span>
+          </button>
+          <small id="deckLeft"></small>
+        </div>
+        <div class="pile">
+          <div class="discard" id="discard" aria-live="polite"></div>
+          <small id="matchHint"></small>
+        </div>
+        <div class="banner" id="banner" aria-hidden="true">Your turn</div>
       </div>
-      <div class="pile">
-        <div class="discard" id="discard" aria-live="polite"></div>
-        <small id="matchHint"></small>
-      </div>
-      <div class="banner" id="banner" aria-hidden="true">Your turn</div>
+      <div class="slot s-right" id="slotRight"></div>
+      <div class="dirline" id="dirLine"></div>
     </div>
     <ol class="feed" id="feed" aria-label="Recent moves" aria-live="polite"></ol>
     <div class="mine" id="mine">

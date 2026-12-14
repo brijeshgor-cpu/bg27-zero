@@ -59,4 +59,9 @@ No build step and no libraries. See README.md for the rules, the architecture an
    filled icon chip, a tinted gradient and glow, a coloured border and base strip, and the record in that colour. The
    Continue card takes its mode's colour; Daily is orchid to violet. This deliberately goes beyond "one accent per game"
    on the menu only; the table and cards keep the house style.
+   v9 (owner: opponents around the table, so it's easier to see who's next): `#arena` is a 3×3 grid (`slotTop`,
+   `slotLeft`, `slotRight` around the felt `#table`, the direction line under it). Seats go clockwise from you: one
+   opponent sits opposite, two sit left and right, three sit left, top, right, so clockwise play is clockwise on screen.
+   Side seats are compact columns; the next player gets a "Next" tag (and `#mine.next` when it's you). Pile size is
+   `--pw` on `.arena` (100 px on an iPhone 13, 116 with one opponent).
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.

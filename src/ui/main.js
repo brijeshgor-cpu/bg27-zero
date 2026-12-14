@@ -443,27 +443,33 @@ function render() {
   const n = s.n;
   $('gRound').textContent = headerText(s);
 
-  // seats: opponents in play order from your left
-  const seats = $('seats');
-  seats.style.setProperty('--n', n - 1);
-  seats.innerHTML = '';
+  // Seats around the table, in play order going clockwise from you: left, top, right (one opponent sits opposite,
+  // two sit left and right). Play order clockwise is then clockwise on screen.
+  const SLOTS = { 2: ['slotTop'], 3: ['slotLeft', 'slotRight'], 4: ['slotLeft', 'slotTop', 'slotRight'] }[n];
+  const arena = $('arena');
+  arena.className = `arena n${n}`;
+  for (const id of ['slotTop', 'slotLeft', 'slotRight']) $(id).innerHTML = '';
+  const nxt = s.phase === 'over' ? -1 : nextPlayer(s);
   for (let q = 1; q < n; q++) {
     const h = s.hands[q].length;
     const d = document.createElement('div');
-    d.className = 'seat' + (s.turn === q && s.phase !== 'over' ? ' turn' : '');
+    const where = SLOTS[q - 1];
+    d.className = 'seat ' + (where === 'slotTop' ? 'top' : 'side') + (s.turn === q && s.phase !== 'over' ? ' turn' : '') + (nxt === q && s.turn !== q ? ' next' : '');
     d.dataset.p = q;
     let line = `${h} card${h === 1 ? '' : 's'}`, cls = '', over = '';
     d.classList.toggle('done', s.out.has(q));
-    if (s.out.has(q)) line = 'Knocked out';
+    if (s.out.has(q)) line = where === 'slotTop' ? 'Knocked out' : 'Out';
     if (s.unsafe && s.unsafe.p === q) over = `<button class="catch" data-catch="${q}" aria-label="Catch ${M.players[q].name}: they forgot to call">Catch!</button>`;
     else if (h === 1 && s.called[q]) { line = 'Last card!'; cls = ' last'; }
     else if (s.turn === q && s.phase !== 'over') { line = `Playing<span class="dots"><i></i><i></i><i></i></span>`; cls = ' play'; }
+    const tag = nxt === q && s.turn !== q && !s.out.has(q) ? '<span class="nxt">Next</span>' : '';
     d.innerHTML = `<div class="av" style="background:${AV[(q - 1) % AV.length]}" aria-hidden="true">${M.players[q].name[0]}<b class="cnt">${h}</b></div>
-      <div class="si"><div class="nm">${M.players[q].name}</div><div class="ct${cls}">${line}</div></div>${over}`;
+      <div class="si"><div class="nm">${M.players[q].name}</div><div class="ct${cls}">${line}</div></div>${tag}${over}`;
     d.setAttribute('aria-label', `${M.players[q].name}, ${h} card${h === 1 ? '' : 's'}, ${M.players[q].score} points`);
-    seats.appendChild(d);
+    $(where).appendChild(d);
   }
-  seats.querySelectorAll('[data-catch]').forEach((b) => b.addEventListener('click', () => { sfx.unlock(); act({ type: 'catch', p: ME, target: Number(b.dataset.catch) }); }));
+  $('mine').classList.toggle('next', nxt === ME && s.turn !== ME);
+  arena.querySelectorAll('[data-catch]').forEach((b) => b.addEventListener('click', () => { sfx.unlock(); act({ type: 'catch', p: ME, target: Number(b.dataset.catch) }); }));
 
   const dl = $('dirLine');
   dl.classList.toggle('ccw', s.dir < 0);

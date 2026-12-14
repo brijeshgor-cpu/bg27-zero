@@ -325,3 +325,35 @@ small{font-size:12px;color:var(--mute);font-weight:500}
   background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--h) 26%,transparent) 0%,transparent 60%),
     linear-gradient(160deg,color-mix(in srgb,var(--h) 10%,var(--panel)) 0%,var(--panel) 80%)}
 #menu .mscroll .dailyhero .ic{background:linear-gradient(135deg,var(--accent),#9B7BF5);color:#12141C;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--accent) 70%,transparent)}
+
+/* v9: opponents sit around the table (owner): left, top and right, you at the bottom, so play goes round clockwise */
+.arena{flex:1;min-height:0;display:grid;--sw:76px;--pw:100px;grid-template-columns:var(--sw) minmax(0,1fr) var(--sw);
+  grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:". top ." "left mid right" ". dir .";gap:6px 6px;padding:4px 8px 0}
+.arena.n2{--sw:0px;--pw:116px}
+.arena .table{grid-area:mid;min-height:0;gap:14px;border-radius:26px;background:var(--felt);border:1px solid var(--line);padding:10px 6px}
+.s-top{grid-area:top;display:flex;justify-content:center}
+.s-left{grid-area:left}.s-right{grid-area:right}
+.s-left,.s-right{display:flex;align-items:center}
+.arena .dirline{grid-area:dir}
+.arena .drawpile,.arena .discard{width:var(--pw);height:calc(var(--pw) * 1.5)}
+.arena .discard .card,.arena .drawpile .peek{--cw:var(--pw)}
+.arena .back.b1{padding:calc(var(--pw) * .43) calc(var(--pw) * .24);gap:calc(var(--pw) * .086)}
+.arena .pile small{max-width:calc(var(--pw) + 16px);text-align:center;justify-content:center;line-height:1.3;font-size:11.5px}
+.seat.top{min-width:150px;max-width:220px}
+.seat.side{width:100%;flex-direction:column;justify-content:center;gap:5px;padding:12px 4px 10px;min-height:0;text-align:center}
+.seat.side .av{width:38px;height:38px;font-size:15px}
+.seat.side .si{align-items:center;text-align:center;width:100%}
+.seat.side .nm{font-size:12.5px;max-width:100%}
+.seat.side .ct{font-size:11px;justify-content:center}
+.seat.side .dots{display:none}
+.seat .nxt{position:absolute;top:-8px;left:50%;transform:translateX(-50%);padding:1px 8px;border-radius:99px;background:var(--panel2);
+  border:1px solid var(--accent);color:var(--accent);font:700 10px/15px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.seat.next{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+@media (max-height:740px){.arena{--pw:88px}.arena.n2{--pw:100px}.seat.side{padding:10px 3px 8px}.seat.side .av{width:32px;height:32px;font-size:13px}}
+@media (max-height:640px){.arena{--pw:78px}.arena.n2{--pw:88px}}
+@media (min-width:500px){.arena{--sw:96px;--pw:112px}.arena .table{gap:22px}}
+@media (min-width:500px) and (min-height:800px){.arena{--pw:120px}.arena.n2{--pw:124px}}
+.mine{position:relative}
+.mine.next{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.mine.next::before{content:"Next";position:absolute;top:-8px;left:50%;transform:translateX(-50%);padding:1px 8px;border-radius:99px;background:var(--panel2);
+  border:1px solid var(--accent);color:var(--accent);font:700 10px/15px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;z-index:2}
