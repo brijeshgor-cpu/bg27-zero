@@ -104,7 +104,7 @@ export function legalPlays(s, p, rules) {
   if (rules.echo && s.phase === 'play' && s.pending === 0) {
     for (const a of singles) {
       if (!isNumber(a)) continue;
-      for (const b of s.hands[p]) if (b !== a && isNumber(b) && b.v === a.v && b.s !== a.s) out.push({ cards: [a.id, b.id] });
+      for (const b of s.hands[p]) if (b !== a && isNumber(b) && b.v === a.v) out.push({ cards: [a.id, b.id] });
     }
   }
   return out;
@@ -113,7 +113,7 @@ export function legalPlays(s, p, rules) {
 export function isEcho(s, p, ids, rules) {
   if (ids.length !== 2 || !rules.echo || s.phase !== 'play' || s.pending) return false;
   const [a, b] = ids.map((id) => cardById(s, p, id));
-  return !!(a && b && isNumber(a) && isNumber(b) && a.v === b.v && a.s !== b.s && legalSingles(s, p).includes(a));
+  return !!(a && b && isNumber(a) && isNumber(b) && a.v === b.v && legalSingles(s, p).includes(a));
 }
 
 function advance(match, s, skip = 0) {

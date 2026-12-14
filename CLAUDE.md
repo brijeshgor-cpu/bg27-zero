@@ -64,4 +64,6 @@ No build step and no libraries. See README.md for the rules, the architecture an
    opponent sits opposite, two sit left and right, three sit left, top, right, so clockwise play is clockwise on screen.
    Side seats are compact columns; the next player gets a "Next" tag (and `#mine.next` when it's you). Pile size is
    `--pw` on `.arena` (100 px on an iPhone 13, 116 with one opponent).
+   v10 (owner: "I should be able to stack both 8's"): Echo no longer needs different colours; any two number cards
+   with the same number can be played together (`legalPlays`, `isEcho`).
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.

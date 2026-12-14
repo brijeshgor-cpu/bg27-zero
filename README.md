@@ -13,7 +13,7 @@ and JavaScript (ES modules): no build step, no libraries and no server. Installa
 - **Deck (112):** four suits: Coral circle, Saffron triangle, Teal square, Indigo diamond. Each has 0–9 twice, plus
   Block, Flip and +2 twice. There are four Shift wilds and four Shift +4 wilds.
 - **Turn:** play one matching card, or draw one. If the drawn card fits, play it or keep it.
-- **Echo (on by default):** play two number cards with the same number in different colours in one turn. The first
+- **Echo (on by default):** play two number cards with the same number (any colours, including two of the same) in one turn. The first
   must match the pile, and the second sets the colour.
 - **Action cards:**
   - Block: the next player misses a turn.
@@ -75,10 +75,10 @@ human-like pause during which you can still call.
 ## Current numbers (`node tests/sim.mjs 300`)
 | Check | Value |
 | --- | --- |
-| Turns per round (4 normal bots) | 40.4 |
+| Turns per round (4 normal bots) | 39.3 |
 | Rounds per match to 500 | 10.7 |
 | Round wins by seat | 24–26% each |
-| Echoes per round | 4.7 |
+| Echoes per round | 5.2 |
 | Hard (or Normal) bot vs three Easy, matches won | 66% |
 | Duel / Quick / Chaos / Tactical turns a round | 33.4 / 23.6 / 61.1 / 33.6 |
 | Chaos events a round | 7.0 |
