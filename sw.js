@@ -1,6 +1,6 @@
 // Network first, cache as the fallback: you always get the newest build when online, and the game still opens offline.
 // Bump VERSION with each release so old caches are cleared.
-const VERSION = 'zero-v2';
+const VERSION = 'zero-v3';
 const CORE = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'version.json', 'icons/icon-192.png',
   'src/ui/main.js', 'src/ui/store.js', 'src/ui/audio.js',
   'src/engine/rng.js', 'src/engine/config.js', 'src/engine/cards.js', 'src/engine/game.js', 'src/engine/bot.js'];

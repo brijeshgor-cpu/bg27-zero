@@ -376,14 +376,13 @@ function render() {
     const d = document.createElement('div');
     d.className = 'seat' + (s.turn === q && s.phase !== 'over' ? ' turn' : '');
     d.dataset.p = q;
-    let tag = '';
-    if (s.unsafe && s.unsafe.p === q) tag = `<button class="catch" data-catch="${q}">Catch!</button>`;
-    else if (h === 1 && s.called[q]) tag = '<span class="tagp last">Last card!</span>';
-    else if (s.turn === q && s.phase !== 'over') tag = '<span class="tagp think">Playing<span class="dots"><i></i><i></i><i></i></span></span>';
-    d.innerHTML = `<div class="av" style="background:${AV[(q - 1) % AV.length]}" aria-hidden="true">${M.players[q].name[0]}</div>
-      <div class="nm">${M.players[q].name}</div>
-      <div class="ct"><span class="minib" aria-hidden="true"></span>${h} card${h === 1 ? '' : 's'}</div>
-      <div class="sc">${M.players[q].score} pts</div>${tag}`;
+    let line = `${h} card${h === 1 ? '' : 's'}`, cls = '', over = '';
+    if (s.unsafe && s.unsafe.p === q) over = `<button class="catch" data-catch="${q}" aria-label="Catch ${M.players[q].name}: they forgot to call">Catch!</button>`;
+    else if (h === 1 && s.called[q]) { line = 'Last card!'; cls = ' last'; }
+    else if (s.turn === q && s.phase !== 'over') { line = `Playing<span class="dots"><i></i><i></i><i></i></span>`; cls = ' play'; }
+    d.innerHTML = `<div class="av" style="background:${AV[(q - 1) % AV.length]}" aria-hidden="true">${M.players[q].name[0]}<b class="cnt">${h}</b></div>
+      <div class="si"><div class="nm">${M.players[q].name}</div><div class="ct${cls}">${line}</div></div>${over}`;
+    d.setAttribute('aria-label', `${M.players[q].name}, ${h} card${h === 1 ? '' : 's'}, ${M.players[q].score} points`);
     seats.appendChild(d);
   }
   seats.querySelectorAll('[data-catch]').forEach((b) => b.addEventListener('click', () => { sfx.unlock(); act({ type: 'catch', p: ME, target: Number(b.dataset.catch) }); }));

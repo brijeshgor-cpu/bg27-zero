@@ -32,5 +32,8 @@ No build step and no libraries. See README.md for the rules, the architecture an
    resume, settings, records, PWA, simulation and browser tests.
 2. Done (owner feedback, v2): slower bot pacing, clear turn signals (seat ring, your-turn panel, banner, chime),
    card flights and a recent-moves feed.
+   v3 (owner): slim one-row opponent seats (avatar with card-count badge, name, cards or Playing / Last card!; the
+   whole seat becomes the Catch! button), bigger cards (hand 74 px, piles 116 px on an iPhone 13; smaller on short
+   screens). Scores moved off the seats: they're in the Scores button and the round results.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), daily seeded challenge, card-flight
    animations, achievements.
