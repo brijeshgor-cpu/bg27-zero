@@ -20,6 +20,7 @@ let FEED = [];                // recent moves, newest first: { p, text }
 let extraPause = 0;           // added to the next bot's wait after something that changed the game
 let flights = [];             // card flights to run after the next render
 let fromRects = {};           // where your played cards were, for their flight
+let fresh = new Set();        // cards that just landed in your hand, marked until your next move
 const TURBO = new URLSearchParams(location.search).has('turbo') ? 0.15 : 1;   // tests only: fast bots
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 setSound(S.sound);
@@ -118,6 +119,7 @@ function resume() {
 function act(a, live = true) {
   const s = M.round;
   fromRects = {};
+  if (a.p === ME && ['play', 'draw', 'pass'].includes(a.type)) fresh = new Set();
   if (a.type === 'play' && a.p === ME) for (const id of a.cards) { const el = document.querySelector(`#hand .card[data-id="${id}"]`); if (el) fromRects[id] = el.getBoundingClientRect(); }
   const res = apply(M, a);
   if (!res.ok) { if (!M.players[a.p].bot) toast(res.err); return false; }
@@ -180,7 +182,8 @@ function narrate() {
   const obj = (p) => (p === ME ? 'you' : M.players[p].name);
   let entry = null;
   const add = (p, text) => { if (!entry) entry = { p, parts: [] }; entry.parts.push(text); };
-  let myTurnNow = false;
+  let myTurnNow = false, lastPlayer = null;
+  const hit = { n: 0, by: null, why: '', skip: false };
   for (; evAt < s.events.length; evAt++) {
     const e = s.events[evAt];
     switch (e.t) {
@@ -193,6 +196,7 @@ function narrate() {
         if (!isNumber(c) || e.echo) extraPause += EXTRA;
         (isNumber(c) ? sfx.play : sfx.action)();
         flights.push({ kind: 'play', p: e.p, ids: e.ids });
+        lastPlayer = e.p;
         break;
       }
       case 'draw':
@@ -201,23 +205,25 @@ function narrate() {
           add(e.p, `${obj(e.p) === 'you' ? 'you draw' : obj(e.p) + ' draws'} ${e.n}`);
           extraPause += EXTRA;
           sfx.penalty();
-          if (e.p === ME) banner(`Draw ${e.n}`, true);
+          if (e.p === ME) { hit.n += e.n; hit.by = e.reason === 'stack' ? s.turn : lastPlayer; hit.why = e.reason; if (entry) entry.hit = true; }
         }
-        if (e.p !== ME && e.n) flights.push({ kind: 'draw', p: e.p, n: e.n });
+        if (e.p === ME) e.ids.forEach((id) => fresh.add(id));
+        if (e.n) flights.push({ kind: 'draw', p: e.p, n: e.n });
         break;
       case 'keep': add(e.p, `${nm(e.p)} kept it`); break;
       case 'skip':
         if (entry && /(draws|draw) \d+$/.test(entry.parts[entry.parts.length - 1])) entry.parts[entry.parts.length - 1] += ' and miss' + (e.p === ME ? '' : 'es') + ' a turn';
         else add(e.p, `${e.p === ME ? 'you miss your turn' : M.players[e.p].name + ' misses a turn'}`);
-        if (e.p === ME) banner('Turn skipped', true);
+        if (e.p === ME) { hit.skip = true; hit.by = hit.by ?? lastPlayer; if (entry) entry.hit = true; }
         break;
       case 'flip': add(s.turn, 'direction flipped'); break;
       case 'stack': add(e.p, `${s.pending} to draw for ${obj(e.p)} unless ${e.p === ME ? 'you' : 'they'} stack`); break;
       case 'call': FEED.unshift({ p: e.p, text: `${nm(e.p)}: Last card!` }); sfx.call(); break;
       case 'unsafe': if (e.p !== ME) toast(`${M.players[e.p].name} forgot to call. Catch them!`, 2400); break;
       case 'catch':
-        FEED.unshift({ p: e.p, text: `${nm(e.p)} caught ${obj(e.target)}: draw 2` });
-        toast(e.target === ME ? `${M.players[e.p].name} caught you! Draw 2` : e.p === ME ? `Caught ${M.players[e.target].name}! They draw 2` : `${M.players[e.p].name} caught ${M.players[e.target].name}`);
+        FEED.unshift({ p: e.p, text: e.target === ME ? `${nm(e.p)} caught you on one card without “Last card!”: you draw 2` : `${nm(e.p)} caught ${obj(e.target)}: they draw 2`, hit: e.target === ME });
+        if (e.target === ME) banner('Caught! +2 cards', true, `${M.players[e.p].name} caught you: you didn’t call Last card!`, 3000);
+        else toast(e.p === ME ? `Caught ${M.players[e.target].name}! They draw 2` : `${M.players[e.p].name} caught ${M.players[e.target].name}`);
         sfx.penalty();
         break;
       case 'turn': if (e.p === ME) myTurnNow = true; break;
@@ -227,19 +233,32 @@ function narrate() {
   }
   if (entry) {
     const t = entry.parts.join(' · ');
-    FEED.unshift({ p: entry.p, text: t.charAt(0).toUpperCase() + t.slice(1) });
+    FEED.unshift({ p: entry.p, text: t.charAt(0).toUpperCase() + t.slice(1), hit: entry.hit });
+  }
+  if ((hit.n && !(hit.why === 'stack' && lastPlayer == null)) || hit.skip) {
+    const who = hit.by != null && hit.by !== ME ? M.players[hit.by].name : 'They';
+    const card = hit.why === 'plus4' ? 'Shift +4' : hit.why === 'plus2' ? '+2' : 'stack';
+    if (hit.n) banner(`+${hit.n} cards`, true, `${who} played ${hit.why === 'stack' ? 'the last card of a stack' : card} on you${hit.skip ? ': you miss your turn' : ''}`, 2800);
+    else banner('Turn skipped', true, `${who} played Block on you`, 2400);
   }
   FEED = FEED.slice(0, 3);
   if (myTurnNow && s.turn === ME && s.phase === 'play') setTimeout(() => { if (myTurn()) { banner('Your turn'); sfx.turn(); } }, flights.length ? FLY_MS : 0);
 }
 
 let bannerTimer = null;
-function banner(text, alt) {
+let bannerUntil = 0;
+function banner(text, alt, sub = '', ms = 1300) {
   const b = $('banner');
-  b.textContent = text;
+  if (!alt && Date.now() < bannerUntil) { setTimeout(() => banner(text, alt, sub, ms), bannerUntil - Date.now()); return; }   // don't hide a penalty notice
+  b.innerHTML = '';
+  b.append(text);
+  if (sub) { const sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm); }
   b.classList.toggle('alt', !!alt);
+  b.style.setProperty('--bms', ms + 'ms');
   b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
-  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.remove('show'), 1300);
+  bannerUntil = Date.now() + ms;
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.remove('show'), ms + 50);
+  if (alt && sub) $('banner').setAttribute('aria-hidden', 'false');
 }
 
 // Fly each played card from its seat (or your hand) to the pile, and drawn cards from the deck to the seat.
@@ -262,7 +281,7 @@ function runFlights() {
         launch(el, from, tr, rot, i * 140 + k * 60, () => { if (i === f.ids.length - 1) target.querySelectorAll('.await').forEach((x) => x.classList.remove('await')); });
       });
     } else {
-      const seat = document.querySelector(`.seat[data-p="${f.p}"] .av`);
+      const seat = f.p === ME ? $('hand') : document.querySelector(`.seat[data-p="${f.p}"] .av`);
       if (!seat) return;
       for (let i = 0; i < Math.min(f.n, 4); i++) {
         const el = document.createElement('div');
@@ -434,6 +453,7 @@ function render() {
     if (s.phase === 'drawn') tip = 'Play the card you drew, or Keep';
     else if (s.pending) tip = '';
     else if (sel.length) tip = 'Tap again or press Play';
+    else if (legal.length && s.hands[ME].length === 2 && !s.called[ME]) tip = 'Tap Last card! before you play';
     else if (legal.length) tip = 'Tap a card to pick it';
     else tip = 'Nothing fits: draw a card';
   } else {
@@ -448,7 +468,7 @@ function render() {
   // the move feed
   $('feed').innerHTML = FEED.map((f) => {
     const dot = f.p === ME ? '<span class="d me">Y</span>' : `<span class="d" style="background:${AV[(f.p - 1) % AV.length]}">${M.players[f.p].name[0]}</span>`;
-    return `<li>${dot}<span>${f.text}</span></li>`;
+    return `<li class="${f.hit ? 'hit' : ''}">${dot}<span>${f.text}</span></li>`;
   }).join('');
 
   drawHand(s, mine, legal);
@@ -497,6 +517,7 @@ function drawHand(s, mine, legal) {
     b.setAttribute('aria-pressed', at >= 0 ? 'true' : 'false');
     if (mine && !playable) b.setAttribute('aria-label', cardLabel(c) + ', doesn’t match');
     if (!prevHandIds.has(c.id) && prevHandIds.size) b.classList.add('new');
+    if (fresh.has(c.id)) { b.classList.add('fresh'); b.insertAdjacentHTML('beforeend', '<span class="nw" aria-hidden="true">New</span>'); b.setAttribute('aria-label', b.getAttribute('aria-label') + ', new'); }
     b.addEventListener('click', () => tapCard(c.id));
     box.appendChild(b);
   });

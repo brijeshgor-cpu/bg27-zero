@@ -35,5 +35,9 @@ No build step and no libraries. See README.md for the rules, the architecture an
    v3 (owner): slim one-row opponent seats (avatar with card-count badge, name, cards or Playing / Last card!; the
    whole seat becomes the Catch! button), bigger cards (hand 74 px, piles 116 px on an iPhone 13; smaller on short
    screens). Scores moved off the seats: they're in the Scores button and the round results.
+   v4 (owner: "suddenly got more cards, not clear why"): one red banner names the cause and who did it (+N from a
+   +2 / Shift +4, turn skipped, or caught without Last card!) and can't be overwritten by the Your turn banner; cards
+   that land in your hand fly from the deck and carry an amber ring and a New tag until your next move; feed lines
+   that hit you are red; the status reminds you to tap Last card! when you're on two cards.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), daily seeded challenge, card-flight
    animations, achievements.
