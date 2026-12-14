@@ -1,0 +1,35 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:transparent}
+html{zoom:var(--z,1)}
+.ic{position:relative;width:1024px;height:1024px;overflow:hidden;
+  background:radial-gradient(60% 50% at 50% 38%,rgba(238,123,192,.42) 0%,rgba(155,123,245,.18) 45%,rgba(0,0,0,0) 75%),
+             linear-gradient(165deg,#1A1424 0%,#0E1014 55%,#0A0C0E 100%)}
+.fan{position:absolute;left:50%;top:50%;width:0;height:0;transform:translate(0,52px) scale(var(--s,1))}
+.card{position:absolute;width:360px;height:520px;left:-180px;top:-300px;border-radius:58px;transform-origin:50% 115%;
+  box-shadow:0 30px 60px rgba(0,0,0,.5),0 0 0 2px rgba(255,255,255,.06) inset}
+.c1{background:#F0624D;transform:rotate(-30deg)}
+.c4{background:#F2B233;transform:rotate(-15deg)}
+.c2{background:#1FA88E;transform:rotate(15deg)}
+.c3{background:#6B7CF0;transform:rotate(30deg)}
+.c2 .sh,.c3 .sh{left:auto;right:34px}
+.front{background:linear-gradient(160deg,#2E3449 0%,#1B1F2E 100%);transform:translateY(-14px);box-shadow:0 40px 80px rgba(0,0,0,.6),0 0 0 3px rgba(255,255,255,.10) inset}
+.sh{position:absolute;top:34px;left:34px;width:58px;height:58px;background:rgba(255,255,255,.88)}
+.c1 .sh{border-radius:50%}
+.c2 .sh{border-radius:12px;width:52px;height:52px}
+.c4 .sh{clip-path:polygon(50% 4%,100% 94%,0 94%)}
+.c3 .sh{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.ring{position:absolute;left:50%;top:50%;width:262px;height:262px;margin:-131px 0 0 -131px;border-radius:50%;
+  background:conic-gradient(from -45deg,#F0624D 0 25%,#F2B233 0 50%,#1FA88E 0 75%,#6B7CF0 0);
+  -webkit-mask:radial-gradient(circle,transparent 0 76px,#000 77px);mask:radial-gradient(circle,transparent 0 76px,#000 77px);
+  transform:scaleY(1.22)}
+.cn{position:absolute;top:28px;left:38px;font:800 64px/1 Inter,system-ui,sans-serif;color:#F1F3F5;letter-spacing:-.04em}
+.cn.b{top:auto;left:auto;bottom:28px;right:38px;transform:rotate(180deg)}
+</style></head><body><div class="ic"><div class="fan">
+  <div class="card c1"><i class="sh"></i></div>
+  <div class="card c4"><i class="sh"></i></div>
+  <div class="card c3"><i class="sh"></i></div>
+  <div class="card c2"><i class="sh"></i></div>
+  <div class="card front"><span class="cn">0</span><div class="ring"></div><span class="cn b">0</span></div>
+</div></div>
+<script>const q=new URLSearchParams(location.search);document.documentElement.style.setProperty('--z',q.get('z')||1);document.documentElement.style.setProperty('--s',q.get('s')||1);</script>
+</body></html>

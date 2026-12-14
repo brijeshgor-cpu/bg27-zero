@@ -72,4 +72,7 @@ No build step and no libraries. See README.md for the rules, the architecture an
    resume and the Daily Challenge work; matches saved before this carry `rngv` 1 and keep the old generator.
    `tests/sim.mjs` checks fairness: position chi-square over 60,000 shuffles, seed uniqueness, wilds per opening hand,
    first-card colour, adjacent same-colour rate and no repeated opening hand in 20,000 deals.
+   v12 (owner: a Home Screen logo): a fan of the four colour cards behind a dark wild card with a four-colour "0", on
+   an orchid glow. Full bleed (iOS rounds the corners itself). Source `icons/src/logo.html`; `node icons/src/render.cjs`
+   writes icon-1024/512/192, apple-touch-icon (180) and maskable-512 (fan at 80% for the safe zone). Favicon is icon-192.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.
