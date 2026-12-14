@@ -59,13 +59,17 @@
         <div class="discard" id="discard" aria-live="polite"></div>
         <small id="matchHint"></small>
       </div>
+      <div class="banner" id="banner" aria-hidden="true">Your turn</div>
     </div>
-    <div class="status" id="status" aria-live="polite"><b id="stHead"></b><span id="stLine"></span></div>
-    <div class="hand" id="hand" role="group" aria-label="Your hand"></div>
-    <div class="actions">
-      <button class="btn" id="aDraw">Draw</button>
-      <button class="btn call" id="aCall">Last card!</button>
-      <button class="btn primary" id="aPlay">Play</button>
+    <ol class="feed" id="feed" aria-label="Recent moves" aria-live="polite"></ol>
+    <div class="mine" id="mine">
+      <div class="status" id="status"><span class="turnpill" id="stHead"></span><span class="hint" id="stLine"></span></div>
+      <div class="hand" id="hand" role="group" aria-label="Your hand"></div>
+      <div class="actions">
+        <button class="btn" id="aDraw">Draw</button>
+        <button class="btn call" id="aCall">Last card!</button>
+        <button class="btn primary" id="aPlay">Play</button>
+      </div>
     </div>
   </section>
 

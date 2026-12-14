@@ -1,7 +1,7 @@
 // Screens, input and animation. The UI never decides a rule: every move goes through the engine's apply().
 import { createMatch, startRound, apply, legalSingles, legalPlays, isEcho, topCard, nextPlayer, cardById, checkInvariant } from '../engine/game.js';
 import { botTurn, botCatchPlan } from '../engine/bot.js';
-import { SUITS, SUIT_INFO, CARD_NAME, BOT_NAMES, PACE } from '../engine/config.js';
+import { SUITS, SUIT_INFO, CARD_NAME, BOT_NAMES, PACE, EXTRA, START, FLY_MS } from '../engine/config.js';
 import { isWild, isNumber, cardLabel } from '../engine/cards.js';
 import { rng, hashSeed } from '../engine/rng.js';
 import { loadSettings, saveSettings, loadStats, saveStats, loadMatch, saveMatch, clearMatch } from './store.js';
@@ -15,7 +15,13 @@ let M = null;                 // the match
 let sel = [];                 // selected card ids in your hand
 let evAt = 0;                 // events already shown
 let botTimer = null, catchTimers = [], unsafeKey = null, toastTimer = null;
-let lastLine = '', prevHandIds = new Set();
+let prevHandIds = new Set();
+let FEED = [];                // recent moves, newest first: { p, text }
+let extraPause = 0;           // added to the next bot's wait after something that changed the game
+let flights = [];             // card flights to run after the next render
+let fromRects = {};           // where your played cards were, for their flight
+const TURBO = new URLSearchParams(location.search).has('turbo') ? 0.15 : 1;   // tests only: fast bots
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 setSound(S.sound);
 
 // ---------- screens ----------
@@ -71,12 +77,15 @@ function nextRound() {
   M.start = { scores: M.players.map((p) => p.score), history: JSON.parse(JSON.stringify(M.history)) };
   startRound(M);
   M.log = [];
-  evAt = 0; sel = []; unsafeKey = null; lastLine = ''; prevHandIds = new Set();
+  evAt = 0; sel = []; unsafeKey = null; prevHandIds = new Set(); flights = [];
   const s = M.round;
-  lastLine = `${M.players[s.turn].name === 'You' ? 'You start' : M.players[s.turn].name + ' starts'}`;
+  FEED = [{ p: s.turn, text: `Round ${M.roundNo}: ${s.turn === ME ? 'you start' : M.players[s.turn].name + ' starts'}` }];
+  evAt = s.events.length;
+  extraPause = START;
   persist();
   closePanel();
   render();
+  if (s.turn === ME) banner('Your turn');
   schedule();
 }
 
@@ -98,7 +107,7 @@ function resume() {
     for (const a of sv.log) if (!apply(m, a).ok) throw new Error('replay');
     if (!checkInvariant(m.round)) throw new Error('cards');
     M = m; M.start = sv.start; M.log = sv.log;
-    evAt = M.round.events.length; sel = []; unsafeKey = null; lastLine = 'Match resumed'; prevHandIds = new Set(M.round.hands[ME].map((c) => c.id));
+    evAt = M.round.events.length; sel = []; unsafeKey = null; FEED = [{ p: M.round.turn, text: 'Match resumed' }]; extraPause = START; prevHandIds = new Set(M.round.hands[ME].map((c) => c.id));
     show('game'); render();
     if (M.round.phase === 'over') roundOver(true); else schedule();
     return true;
@@ -108,6 +117,8 @@ function resume() {
 // ---------- doing things ----------
 function act(a, live = true) {
   const s = M.round;
+  fromRects = {};
+  if (a.type === 'play' && a.p === ME) for (const id of a.cards) { const el = document.querySelector(`#hand .card[data-id="${id}"]`); if (el) fromRects[id] = el.getBoundingClientRect(); }
   const res = apply(M, a);
   if (!res.ok) { if (!M.players[a.p].bot) toast(res.err); return false; }
   M.log.push(a);
@@ -118,7 +129,8 @@ function act(a, live = true) {
   narrate();
   persist();
   render();
-  if (s.phase === 'over') { clearTimers(); setTimeout(() => roundOver(false), 650); return true; }
+  runFlights();
+  if (s.phase === 'over') { clearTimers(); setTimeout(() => roundOver(false), 1100); return true; }
   schedule();
   return true;
 }
@@ -152,7 +164,8 @@ function schedule() {
     }
   }
   if (M.players[s.turn].bot) {
-    const pace = PACE[S.pace] || PACE.normal;
+    const pace = ((PACE[S.pace] || PACE.normal) + extraPause) * TURBO;
+    extraPause = 0;
     botTimer = setTimeout(() => {
       if (M.round !== s || s.phase === 'over') return;
       act(botTurn(M, s.turn));
@@ -160,46 +173,126 @@ function schedule() {
   }
 }
 
-// Turn engine events into sounds, seat bumps and one line of news.
+// Turn engine events into sounds, card flights, a line in the move feed and, when it matters to you, a banner.
 function narrate() {
   const s = M.round;
-  const nm = (p) => M.players[p].name;
-  const lines = [];
+  const nm = (p) => (p === ME ? 'You' : M.players[p].name);
+  const obj = (p) => (p === ME ? 'you' : M.players[p].name);
+  let entry = null;
+  const add = (p, text) => { if (!entry) entry = { p, parts: [] }; entry.parts.push(text); };
+  let myTurnNow = false;
   for (; evAt < s.events.length; evAt++) {
     const e = s.events[evAt];
     switch (e.t) {
       case 'play': {
         const cs = e.ids.map((id) => s.discard.find((c) => c.id === id));
         const c = cs[cs.length - 1];
-        if (e.echo) lines.push(`${nm(e.p)} echoed two ${c.v}s`);
-        else if (isWild(c)) lines.push(`${nm(e.p)} played ${CARD_NAME[c.v]}: ${SUIT_INFO[e.colour].name}`);
-        else lines.push(`${nm(e.p)} played ${cardLabel(c)}`);
+        if (e.echo) add(e.p, `${nm(e.p)} echoed ${cardLabel(cs[0])} + ${cardLabel(c)}`);
+        else if (isWild(c)) add(e.p, `${nm(e.p)} played ${CARD_NAME[c.v]} → ${SUIT_INFO[e.colour].name}`);
+        else add(e.p, `${nm(e.p)} played ${cardLabel(c)}`);
+        if (!isNumber(c) || e.echo) extraPause += EXTRA;
         (isNumber(c) ? sfx.play : sfx.action)();
-        bump(e.p);
+        flights.push({ kind: 'play', p: e.p, ids: e.ids });
         break;
       }
       case 'draw':
-        if (e.reason === 'draw') { lines.push(`${nm(e.p)} drew a card`); sfx.draw(); }
-        else if (e.reason === 'caught') { /* told with the catch */ }
-        else { lines.push(`${nm(e.p)} ${e.p === ME ? 'draw' : 'draws'} ${e.n}`); sfx.penalty(); }
-        bump(e.p);
+        if (e.reason === 'draw') { add(e.p, `${nm(e.p)} drew a card`); sfx.draw(); }
+        else if (e.reason !== 'caught') {
+          add(e.p, `${obj(e.p) === 'you' ? 'you draw' : obj(e.p) + ' draws'} ${e.n}`);
+          extraPause += EXTRA;
+          sfx.penalty();
+          if (e.p === ME) banner(`Draw ${e.n}`, true);
+        }
+        if (e.p !== ME && e.n) flights.push({ kind: 'draw', p: e.p, n: e.n });
         break;
-      case 'keep': lines.push(`${nm(e.p)} kept it`); break;
-      case 'skip': lines.push(`${e.p === ME ? 'You miss your turn' : nm(e.p) + ' misses a turn'}`); break;
-      case 'flip': lines.push(`Direction flipped`); break;
-      case 'stack': lines.push(`${s.pending} to draw for ${nm(e.p)} unless they stack`); break;
-      case 'call': lines.push(`${nm(e.p)}: Last card!`); sfx.call(); break;
-      case 'unsafe': if (e.p !== ME) toast(`${nm(e.p)} forgot to call. Catch them!`, 2200); break;
+      case 'keep': add(e.p, `${nm(e.p)} kept it`); break;
+      case 'skip':
+        if (entry && /(draws|draw) \d+$/.test(entry.parts[entry.parts.length - 1])) entry.parts[entry.parts.length - 1] += ' and miss' + (e.p === ME ? '' : 'es') + ' a turn';
+        else add(e.p, `${e.p === ME ? 'you miss your turn' : M.players[e.p].name + ' misses a turn'}`);
+        if (e.p === ME) banner('Turn skipped', true);
+        break;
+      case 'flip': add(s.turn, 'direction flipped'); break;
+      case 'stack': add(e.p, `${s.pending} to draw for ${obj(e.p)} unless ${e.p === ME ? 'you' : 'they'} stack`); break;
+      case 'call': FEED.unshift({ p: e.p, text: `${nm(e.p)}: Last card!` }); sfx.call(); break;
+      case 'unsafe': if (e.p !== ME) toast(`${M.players[e.p].name} forgot to call. Catch them!`, 2400); break;
       case 'catch':
-        lines.push(`${nm(e.p)} caught ${e.target === ME ? 'you' : nm(e.target)}: +2`);
-        toast(e.target === ME ? `${nm(e.p)} caught you! Draw 2` : e.p === ME ? `Caught ${nm(e.target)}! They draw 2` : `${nm(e.p)} caught ${nm(e.target)}`);
+        FEED.unshift({ p: e.p, text: `${nm(e.p)} caught ${obj(e.target)}: draw 2` });
+        toast(e.target === ME ? `${M.players[e.p].name} caught you! Draw 2` : e.p === ME ? `Caught ${M.players[e.target].name}! They draw 2` : `${M.players[e.p].name} caught ${M.players[e.target].name}`);
         sfx.penalty();
         break;
-      case 'reshuffle': lines.push('Pile reshuffled'); break;
+      case 'turn': if (e.p === ME) myTurnNow = true; break;
+      case 'reshuffle': add(s.turn, 'pile reshuffled'); break;
       default: break;
     }
   }
-  if (lines.length) lastLine = lines.slice(-2).join(' · ');
+  if (entry) {
+    const t = entry.parts.join(' · ');
+    FEED.unshift({ p: entry.p, text: t.charAt(0).toUpperCase() + t.slice(1) });
+  }
+  FEED = FEED.slice(0, 3);
+  if (myTurnNow && s.turn === ME && s.phase === 'play') setTimeout(() => { if (myTurn()) { banner('Your turn'); sfx.turn(); } }, flights.length ? FLY_MS : 0);
+}
+
+let bannerTimer = null;
+function banner(text, alt) {
+  const b = $('banner');
+  b.textContent = text;
+  b.classList.toggle('alt', !!alt);
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.remove('show'), 1300);
+}
+
+// Fly each played card from its seat (or your hand) to the pile, and drawn cards from the deck to the seat.
+function runFlights() {
+  const list = flights; flights = [];
+  if (calm() || !list.length) { document.querySelectorAll('.discard .await').forEach((x) => x.classList.remove('await')); return; }
+  const deck = $('drawPile').getBoundingClientRect();
+  list.forEach((f, k) => {
+    if (f.kind === 'play') {
+      const target = $('discard');
+      const tr = target.getBoundingClientRect();
+      f.ids.forEach((id, i) => {
+        const c = M.round.discard.find((x) => x.id === id);
+        const seat = document.querySelector(`.seat[data-p="${f.p}"]`);
+        const from = fromRects[id] || (seat ? seat.getBoundingClientRect() : deck);
+        const el = cardEl(c);
+        el.style.setProperty('--cw', tr.width + 'px');
+        const top = target.querySelector('.card.top');
+        const rot = top ? top.style.transform : '';
+        launch(el, from, tr, rot, i * 140 + k * 60, () => { if (i === f.ids.length - 1) target.querySelectorAll('.await').forEach((x) => x.classList.remove('await')); });
+      });
+    } else {
+      const seat = document.querySelector(`.seat[data-p="${f.p}"] .av`);
+      if (!seat) return;
+      for (let i = 0; i < Math.min(f.n, 4); i++) {
+        const el = document.createElement('div');
+        el.className = 'card wild';
+        el.style.setProperty('--cw', '40px');
+        el.innerHTML = '<span class="bigs sh quad"></span>';
+        launch(el, deck, seat.getBoundingClientRect(), 'scale(.5)', i * 110, null, true);
+      }
+    }
+  });
+}
+
+function launch(el, from, to, endTransform, delay, done, fade) {
+  el.classList.add('fly');
+  el.style.setProperty('--fly', FLY_MS + 'ms');
+  el.style.left = to.left + 'px';
+  el.style.top = to.top + 'px';
+  const tw = fade ? 40 : to.width;
+  const dx = from.left + from.width / 2 - (to.left + tw / 2), dy = from.top + from.height / 2 - (to.top + tw * 0.75);
+  const s0 = Math.max(0.3, Math.min(1.4, from.width / tw));
+  if (fade) { el.style.left = to.left + to.width / 2 - 20 + 'px'; el.style.top = to.top + to.height / 2 - 30 + 'px'; }
+  el.style.transform = `translate(${fade ? from.left + from.width / 2 - (to.left + to.width / 2) : dx}px, ${fade ? from.top + from.height / 2 - (to.top + to.height / 2) : dy}px) scale(${fade ? 1 : s0})`;
+  el.style.opacity = delay ? '0' : '1';
+  document.body.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = fade ? '0' : '1';
+    void el.offsetWidth;
+    el.style.transform = endTransform || 'none';
+    setTimeout(() => { el.remove(); if (done) done(); }, FLY_MS + 30);
+  }, 20 + delay);
 }
 
 function bump(p) {
@@ -286,7 +379,7 @@ function render() {
     let tag = '';
     if (s.unsafe && s.unsafe.p === q) tag = `<button class="catch" data-catch="${q}">Catch!</button>`;
     else if (h === 1 && s.called[q]) tag = '<span class="tagp last">Last card!</span>';
-    else if (s.turn === q && s.phase !== 'over') tag = '<span class="tagp think">Thinking</span>';
+    else if (s.turn === q && s.phase !== 'over') tag = '<span class="tagp think">Playing<span class="dots"><i></i><i></i><i></i></span></span>';
     d.innerHTML = `<div class="av" style="background:${AV[(q - 1) % AV.length]}" aria-hidden="true">${M.players[q].name[0]}</div>
       <div class="nm">${M.players[q].name}</div>
       <div class="ct"><span class="minib" aria-hidden="true"></span>${h} card${h === 1 ? '' : 's'}</div>
@@ -321,7 +414,7 @@ function render() {
     if (i === shown.length - 1) {
       el.classList.add('top');
       if (isWild(c)) { el.classList.add('ring'); el.style.setProperty('--ringc', `var(--${s.colour})`); }
-      if (String(topId) !== wasTop) el.classList.add('land');
+      if (String(topId) !== wasTop) el.classList.add(flights.some((f) => f.kind === 'play') && !calm() ? 'await' : 'land');
     }
     disc.appendChild(el);
   });
@@ -330,15 +423,34 @@ function render() {
   disc.setAttribute('aria-label', `Pile: ${cardLabel(t)}${isWild(t) ? ', colour ' + SUIT_INFO[s.colour].name : ''}`);
   $('matchHint').innerHTML = `${shapeDot(s.colour)}Match ${SUIT_INFO[s.colour].name.toLowerCase()}${isWild(t) ? '' : ' or ' + valueName(t)}`;
 
-  // status
-  let head;
-  if (s.phase === 'over') head = s.winner === ME ? 'You win the round' : `${M.players[s.winner].name} wins the round`;
-  else if (mine && s.phase === 'drawn') head = 'Play it or keep it';
-  else if (mine && s.pending) head = `Stack or draw ${s.pending}`;
-  else if (mine) head = 'Your turn';
-  else head = `${M.players[s.turn].name}’s turn`;
-  $('stHead').textContent = head;
-  $('stLine').textContent = lastLine;
+  // your area and the turn line
+  $('mine').classList.toggle('turn', mine);
+  const head = $('stHead'), hint = $('stLine');
+  head.className = 'turnpill' + (mine ? ' me' : '');
+  let tip = '';
+  if (s.phase === 'over') {
+    head.textContent = s.winner === ME ? 'You win the round' : `${M.players[s.winner].name} wins the round`;
+  } else if (mine) {
+    head.textContent = s.phase === 'drawn' ? 'Your turn: play it or keep it' : s.pending ? `Your turn: stack or draw ${s.pending}` : 'Your turn';
+    if (s.phase === 'drawn') tip = 'Play the card you drew, or Keep';
+    else if (s.pending) tip = '';
+    else if (sel.length) tip = 'Tap again or press Play';
+    else if (legal.length) tip = 'Tap a card to pick it';
+    else tip = 'Nothing fits: draw a card';
+  } else {
+    const q = s.turn;
+    head.innerHTML = `<span class="d" style="background:${AV[(q - 1) % AV.length]}">${M.players[q].name[0]}</span>${M.players[q].name} is playing`;
+    let k = 0, x = q;
+    while (x !== ME && k < s.n) { x = nextPlayer(s, x); k++; }
+    tip = k === 1 ? 'You’re next' : `You play in ${k} turns`;
+  }
+  hint.textContent = tip;
+
+  // the move feed
+  $('feed').innerHTML = FEED.map((f) => {
+    const dot = f.p === ME ? '<span class="d me">Y</span>' : `<span class="d" style="background:${AV[(f.p - 1) % AV.length]}">${M.players[f.p].name[0]}</span>`;
+    return `<li>${dot}<span>${f.text}</span></li>`;
+  }).join('');
 
   drawHand(s, mine, legal);
 

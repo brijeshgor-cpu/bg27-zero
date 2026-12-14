@@ -1,7 +1,7 @@
 // Browser smoke test: plays rounds through the real UI by tapping, and fails on any page error.
 // Usage: python3 -m http.server 8123 & node tests/ui-smoke.cjs [url] [outdir]
 const { chromium, devices } = require('playwright');
-const url = process.argv[2] || 'http://localhost:8123/?debug';
+const url = process.argv[2] || 'http://localhost:8123/?debug&turbo';
 const out = process.argv[3] || '.';
 (async () => {
   const b = await chromium.launch();

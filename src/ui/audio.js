@@ -24,3 +24,4 @@ export const sfx = {
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.14, 'triangle', 0.1, i * 0.09)),
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.16, 'sine', 0.08, i * 0.1)),
 };
+sfx.turn = () => { tone(587, 0.1, 'sine', 0.09); tone(880, 0.16, 'sine', 0.09, 0.1); try { navigator.vibrate && navigator.vibrate(25); } catch (e) { /* ignore */ } };

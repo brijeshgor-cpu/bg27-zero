@@ -30,5 +30,7 @@ No build step and no libraries. See README.md for the rules, the architecture an
 ## Phases
 1. Done: rules engine, Echo, stacking option, three bot levels, Last card!/Catch, scoring to 200/500, phone UI,
    resume, settings, records, PWA, simulation and browser tests.
-2. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), daily seeded challenge, card-flight
+2. Done (owner feedback, v2): slower bot pacing, clear turn signals (seat ring, your-turn panel, banner, chime),
+   card flights and a recent-moves feed.
+3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), daily seeded challenge, card-flight
    animations, achievements.

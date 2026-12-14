@@ -46,6 +46,11 @@ The engine never touches the DOM; the UI never decides a rule.
 the seed, the scores at the start of the round and the list of actions. Resume replays them to rebuild the round
 exactly.
 
+**Pacing and turns:** each bot waits 1.3 s before moving (Relaxed 1.8 s, Fast 0.8 s), plus 0.7 s after an action card,
+a wild or a penalty, and 1.4 s at the start of a round. The active seat is ringed and marked Playing; your area lights
+up with "Your turn", a banner and a soft chime when play reaches you; played cards fly from the seat (or your hand) to
+the pile; and a feed under the table shows the last three moves. `?turbo` speeds bots up for tests only.
+
 **Bots:** Easy plays a random legal card. Normal scores each option: Echo first, high numbers early, wilds kept,
 action cards saved for a nearly-out opponent, and colours it holds. Hard also remembers which colours each player
 had to draw on. Bots call "Last card!" 75 / 90 / 97% of the time and catch you 30 / 60 / 90% of the time, after a

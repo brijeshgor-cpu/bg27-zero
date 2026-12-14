@@ -36,5 +36,9 @@ export const BOT_LEVELS = {
 
 export const BOT_NAMES = ['Maya', 'Theo', 'Ravi', 'Ines', 'Kofi', 'Lena'];
 
-// UI pacing (ms) for bot moves at each speed setting.
-export const PACE = { relaxed: 1100, normal: 750, fast: 420 };
+// UI pacing (ms). A bot waits PACE before each move, plus EXTRA after anything that changes the game for someone
+// (an action card, a wild, a penalty draw), and START before the first move of a round.
+export const PACE = { relaxed: 1800, normal: 1300, fast: 800 };
+export const EXTRA = 700;
+export const START = 1400;
+export const FLY_MS = 420;   // card flight from seat or hand to the pile
