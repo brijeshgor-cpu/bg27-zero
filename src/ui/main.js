@@ -493,7 +493,10 @@ function render() {
   }
   const dp = $('drawPile');
   dp.disabled = !(mine && s.phase === 'play');
-  dp.classList.toggle('go', mine && s.phase === 'play' && !legal.length);
+  const mustDraw = mine && s.phase === 'play' && !legal.length;
+  dp.classList.toggle('go', mustDraw);
+  $('drawSpot').classList.toggle('cue', mustDraw);   // nothing fits: point at the pile (owner)
+  $('aDraw').classList.toggle('cue', mustDraw);
   const disc = $('discard');
   const topId = topCard(s).id;
   const wasTop = disc.dataset.top;

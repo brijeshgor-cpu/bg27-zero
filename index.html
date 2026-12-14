@@ -50,11 +50,12 @@
       <div class="slot s-top" id="slotTop"></div>
       <div class="slot s-left" id="slotLeft"></div>
       <div class="table" id="table">
-        <div class="pile">
-          <button class="drawpile" id="drawPile" aria-label="Draw a card">
+        <div class="pile" id="drawSpot">
+                    <button class="drawpile" id="drawPile" aria-label="Draw a card">
             <span class="back b3"></span><span class="back b2"></span><span class="back b1"><i class="sh circle"></i><i class="sh triangle"></i><i class="sh square"></i><i class="sh diamond"></i></span>
           </button>
           <small id="deckLeft"></small>
+          <span class="drawcue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20V5M5 12l7-7 7 7"/></svg><b>Draw</b></span>
         </div>
         <div class="pile">
           <div class="discard" id="discard" aria-live="polite"></div>

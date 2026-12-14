@@ -75,4 +75,7 @@ No build step and no libraries. See README.md for the rules, the architecture an
    v12 (owner: a Home Screen logo): a fan of the four colour cards behind a dark wild card with a four-colour "0", on
    an orchid glow. Full bleed (iOS rounds the corners itself). Source `icons/src/logo.html`; `node icons/src/render.cjs`
    writes icon-1024/512/192, apple-touch-icon (180) and maskable-512 (fan at 80% for the safe zone). Favicon is icon-192.
+   v13 (owner: point at the pile when you must draw): when it's your turn and nothing fits (`mustDraw` in `render()`),
+   `#drawSpot.cue` shows a bobbing "↑ Draw" pill under the pile (in place of the deck count), the pile glows and pulses,
+   and the Draw button is outlined in the accent. Banners in the arena use `width:max-content` so they don't wrap.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.
