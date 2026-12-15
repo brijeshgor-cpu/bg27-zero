@@ -1,6 +1,6 @@
 // Headless tests: plays thousands of bot games and fails if a rule or balance check breaks.
 // Usage: node tests/sim.mjs [matches]
-import { createMatch, startRound, apply, legalPlays, checkInvariant } from '../src/engine/game.js';
+import { createMatch, startRound, apply, legalPlays, checkInvariant, nextPlayer } from '../src/engine/game.js';
 import { botTurn, botCatchPlan } from '../src/engine/bot.js';
 import { BOT_NAMES } from '../src/engine/config.js';
 import { MODES } from '../src/engine/modes.js';
@@ -138,6 +138,36 @@ check(el.tot.outs > 0, 'Elimination knocks players out');
   const expSame = 4 * 26 * 25 / (112 * 111);
   check(Math.abs(same / pairs - expSame) < 0.006, `no colour clumping: next card same colour ${(100 * same / pairs).toFixed(1)}% (chance: ${(100 * expSame).toFixed(1)}%)`);
   check(Math.max(...firstCard.values()) === 1, `no opening hand repeated across ${R.toLocaleString()} deals`);
+}
+
+// Bots can't see hidden cards: scramble every other hand and the deck (same counts) and the bot's choice must not change.
+{
+  let checked = 0, changed = 0;
+  for (let g = 0; g < 120; g++) {
+    const m = createMatch({ seed: `hidden-${g}`, players: ['hard', 'hard', 'normal', 'easy'].map((l, i) => ({ name: BOT_NAMES[i], bot: true, level: l })), rules: { peek: g % 3 === 0 } });
+    const s = startRound(m);
+    for (let step = 0; step < 300 && s.phase !== 'over'; step++) {
+      const p = s.turn;
+      const real = JSON.stringify(botTurn(m, p));
+      const keep = { hands: s.hands.map((h) => h.slice()), deck: s.deck.slice() };
+      const peekCard = m.rules.peek ? s.deck[s.deck.length - 1] : null;
+      const pool = [...s.hands.flatMap((h, q) => (q === p ? [] : h)), ...s.deck.filter((c) => c !== peekCard)];
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      let k = 0;
+      s.hands.forEach((h, q) => { if (q !== p) for (let i = 0; i < h.length; i++) h[i] = pool[k++]; });
+      for (let i = 0; i < s.deck.length; i++) if (s.deck[i] !== peekCard) s.deck[i] = pool[k++];
+      if (JSON.stringify(botTurn(m, p)) !== real) changed++;
+      checked++;
+      s.hands = keep.hands; s.deck = keep.deck;
+      const res = apply(m, JSON.parse(real));
+      if (!res.ok) apply(m, { type: s.phase === 'drawn' ? 'pass' : 'draw', p });
+    }
+  }
+  check(changed === 0, `bots never see hidden cards: ${checked - changed} of ${checked} decisions unchanged when other hands and the deck were scrambled`);
+
+  const starts = [0, 0, 0, 0];
+  for (let i = 0; i < 8000; i++) { const m = createMatch({ seed: newSeed(), players: [0, 1, 2, 3].map((q) => ({ name: 'P' + q })) }); starts[startRound(m).turn]++; }
+  check(starts.every((x) => Math.abs(x / 8000 - 0.25) < 0.025), `first round: who starts is random (${starts.map((x) => (x / 80).toFixed(1) + '%').join(', ')})`);
 }
 
 console.log(`\n${fails ? fails + ' FAILED' : 'All passed'} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);

@@ -3,9 +3,10 @@ import { rng, rng128, hashSeed } from './rng.js';
 import { SUITS, CATCH_PENALTY, DEFAULT_RULES, STANDARD_DECK, CHAOS_EVERY, CHAOS_KINDS } from './config.js';
 import { buildDeck, shuffle, matches, isWild, isNumber, drawValue, points } from './cards.js';
 
-export function createMatch({ seed = 1, players, rules = {}, rngv = 2 }) {
+export function createMatch({ seed = 1, players, rules = {}, rngv = 2, botSeed = null }) {
   return {
     seed,
+    botSeed: botSeed ?? `${seed}:bots`,   // bots' own randomness, separate from the shuffle (the UI passes a fresh random one)
     rngv,                   // 2: 128-bit shuffle (rng128); 1: matches saved before it, so they resume to the same deal
     rules: { ...DEFAULT_RULES, ...rules },
     players: players.map((p) => ({ name: p.name, bot: !!p.bot, level: p.level || 'normal', score: 0 })),
@@ -28,7 +29,9 @@ export function startRound(match) {
   // The first card turned up is always a number card; anything else goes to the bottom of the deck.
   let start = deck.pop();
   while (!isNumber(start)) { deck.unshift(start); start = deck.pop(); }
-  const dealer = (match.roundNo - 1) % n;
+  // Who deals rotates each round; the first dealer is random (older saved matches keep seat 0 so they replay the same).
+  const first = match.rngv === 1 ? 0 : hashSeed(match.seed, 'dealer') % n;
+  const dealer = (first + match.roundNo - 1) % n;
   const s = {
     n, r, deck, hands, total,
     out: new Set(),         // players knocked out (Elimination)
@@ -62,6 +65,23 @@ export function nextPlayer(s, from = s.turn, k = 1) {
   }
   return x;
 }
+// What player p can see, and nothing more: their own hand, the pile, how many cards everyone holds, who called, the
+// colours others have had to draw on, and (in Tactical only) the face-up next card. Every other hand and the deck are
+// replaced by blank cards of the same count, so a bot given this view cannot know or guess hidden cards.
+const BLANK = Object.freeze({ id: -1, s: 'hidden', v: 'hidden' });
+export function viewFor(s, p, rules = {}) {
+  const deck = Array.from({ length: s.deck.length }, () => BLANK);
+  if (rules.peek && s.deck.length) deck[deck.length - 1] = s.deck[s.deck.length - 1];
+  return {
+    n: s.n, r: null, deck, total: s.total,
+    hands: s.hands.map((h, q) => (q === p ? h.slice() : Array.from({ length: h.length }, () => BLANK))),
+    out: new Set(s.out), elimAt: s.elimAt, discard: s.discard.slice(), colour: s.colour, dir: s.dir, turn: s.turn,
+    turnNo: s.turnNo, pending: s.pending, phase: s.phase, drawnId: s.turn === p ? s.drawnId : null,
+    called: s.called.slice(), unsafe: s.unsafe ? { p: s.unsafe.p, expires: s.unsafe.expires } : null,
+    lack: s.lack.map((x) => new Set(x)), winner: s.winner, events: [],
+  };
+}
+
 export const activePlayers = (s) => Array.from({ length: s.n }, (_, i) => i).filter((i) => !s.out.has(i));
 export const cardById = (s, p, id) => s.hands[p].find((c) => c.id === id);
 export const totalCards = (s) => s.deck.length + s.discard.length + s.hands.reduce((a, h) => a + h.length, 0);

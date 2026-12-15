@@ -1,7 +1,7 @@
 // Offline play: everything the game needs is saved on first visit, so after one online load it runs with no connection.
 // Pages and code are network first (you get the newest build when online) with a 3-second limit, then the saved copy.
 // Google's Inter font is saved too (cache first). Bump VERSION with each release so old caches are cleared.
-const VERSION = 'zero-v15';
+const VERSION = 'zero-v16';
 const CORE = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'version.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'src/ui/main.js', 'src/ui/store.js', 'src/ui/audio.js',

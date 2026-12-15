@@ -1,11 +1,12 @@
-// Computer players. A bot only sees what a person at the table would: its own hand, the pile, card counts and
-// which colours others have had to draw on.
+// Computer players. A bot works only from viewFor(): what a person at the table would see. Other hands and the deck
+// are blank cards there, so a bot cannot know anyone else's cards (tests/sim.mjs proves its choices never change when
+// the hidden cards do).
 import { rng, hashSeed } from './rng.js';
 import { SUITS, BOT_LEVELS } from './config.js';
-import { legalPlays, nextPlayer, cardById } from './game.js';
+import { legalPlays, nextPlayer, cardById, viewFor } from './game.js';
 import { isWild, isNumber, points } from './cards.js';
 
-const botRng = (match, s, p, tag) => rng(hashSeed(match.seed, match.roundNo, s.turnNo, p, tag, s.hands[p].length));
+const botRng = (match, s, p, tag) => rng(hashSeed(match.botSeed, match.roundNo, s.turnNo, p, tag, s.hands[p].length));
 
 function bestColour(hand, avoid) {
   const n = Object.fromEntries(SUITS.map((x) => [x, 0]));
@@ -16,7 +17,7 @@ function bestColour(hand, avoid) {
 
 // The bot's move on its turn: a play, a draw or a keep.
 export function botTurn(match, p) {
-  const s = match.round;
+  const s = viewFor(match.round, p, match.rules);
   const lv = BOT_LEVELS[match.players[p].level] || BOT_LEVELS.normal;
   const r = botRng(match, s, p, 'turn');
   const opts = legalPlays(s, p, match.rules);
@@ -62,7 +63,7 @@ export function botTurn(match, p) {
 
 // Will bot p try to catch the player who forgot to call, and after how long (ms)? null = no.
 export function botCatchPlan(match, p) {
-  const s = match.round;
+  const s = viewFor(match.round, p, match.rules);
   if (!s.unsafe || s.unsafe.p === p) return null;
   const lv = BOT_LEVELS[match.players[p].level] || BOT_LEVELS.normal;
   const r = botRng(match, s, p, 'catch');

@@ -77,7 +77,7 @@ function newMatch(mode = 'classic', meta = {}) {
   const r = rng(hashSeed(seed, 'names'));
   const names = [...BOT_NAMES].sort(() => r() - 0.5).slice(0, levels.length);
   const players = [{ name: 'You' }, ...names.map((n, i) => ({ name: n, bot: true, level: levels[i] }))];
-  M = createMatch({ seed, players, rules: md.rules(S) });
+  M = createMatch({ seed, players, rules: md.rules(S), botSeed: newSeed() });
   M.meta = { mode, stage, lives: meta.lives ?? md.lives ?? 0, survived: meta.survived || 0, day, done: false };
   nextRound();
   show('game');
@@ -120,7 +120,7 @@ function resume() {
   const sv = loadMatch();
   if (!sv) return false;
   try {
-    const m = createMatch({ seed: sv.seed, players: sv.players, rules: sv.rules, rngv: sv.rngv || 1 });
+    const m = createMatch({ seed: sv.seed, players: sv.players, rules: sv.rules, rngv: sv.rngv || 1, botSeed: newSeed() });
     m.roundNo = sv.roundNo - 1;
     m.history = sv.start.history;
     sv.start.scores.forEach((x, i) => { m.players[i].score = x; });

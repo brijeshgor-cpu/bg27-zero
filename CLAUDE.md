@@ -87,4 +87,10 @@ No build step and no libraries. See README.md for the rules, the architecture an
    Inter font (stylesheet and files, cache first). Same-origin requests are network first with a 3-second limit, then the
    cache (navigations fall back to index.html). Add any new file the game loads to `CORE`. Tested offline: menu, font,
    How to play images and a full round.
+   v16 (owner: nothing scripted, bots mustn't know others' cards): bots work only from `viewFor(s, p, rules)` (game.js):
+   other hands and the deck are blank cards of the same count (Tactical's face-up next card stays visible). Bots get their
+   own random seed (`botSeed`, fresh from `newSeed()` in the UI, never derived from the shuffle seed). Round 1's first
+   dealer is random (`hashSeed(seed, 'dealer')`; old saves keep seat 0). Tests: scrambling every hidden card never
+   changes a bot's choice (fails if a bot reads `match.round`), and who starts round 1 is ~25% each. The Daily Challenge
+   is still the same deal for everyone by design.
 3. Next ideas: online rooms with friends (Cloudflare Worker and Durable Object), achievements.
